@@ -1,0 +1,68 @@
+"""Tests for Layer 3A: DoWhy DAG, Deconfounding, EconML CATE Uplift, Refutations, and DR-OPE."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from causalshield.causal_core import run_causal_analysis
+
+
+def test_causal_core_recovers_positive_ate_and_passes_placebo_refutation(synthetic_confounded_hh_panel):
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    ate_df = res["ate_comparison"].set_index("method")
+
+    # Confounded Naive ATE must visibly diverge from debiased LinearDML
+    assert {"Naive", "IPW", "T-Learner", "LinearDML", "CausalForestDML"}.issubset(ate_df.index)
+    assert abs(ate_df.loc["LinearDML", "ate"] - ate_df.loc["Naive", "ate"]) > 1.0
+
+    # Placebo refutation must collapse effect toward zero
+    placebo = res["refutations"].set_index("test_name").loc["Placebo Treatment"]
+    assert abs(placebo["new_effect"]) < abs(placebo["estimated_effect"]) * 0.5
+    assert {"Placebo Treatment", "Random Common Cause", "Data Subset"}.issubset(set(res["refutations"]["test_name"]))
+
+    # 4-quadrant segmentation and DR-OPE summary must be populated
+    assert set(res["household_cate"]["uplift_segment"]).issubset(
+        {"Persuadables", "Sure Things", "Lost Causes", "Sleeping Dogs"}
+    )
+    assert "qini_causal_dr" in res["dr_ope_summary"]
+    assert "balance_table" in res["diagnostics"]
+    assert res["diagnostics"]["max_smd_after"] < res["diagnostics"]["max_smd_before"]
+
+
+def test_causal_core_trims_extreme_propensity_scores_without_nan(synthetic_confounded_hh_panel):
+    df = synthetic_confounded_hh_panel.copy()
+    df.loc[df.index[:5], "pre_monetary"] = 1e6
+    df.loc[df.index[:5], "treated"] = 1
+
+    res = run_causal_analysis(df, propensity_bounds=(0.05, 0.95), random_state=42)
+    assert not res["household_cate"]["cate"].isna().any()
+    assert np.isfinite(res["ate_comparison"]["ate"]).all()
+    assert res["diagnostics"]["n_after_trim"] < res["diagnostics"]["n_total"]
+
+
+def test_causal_core_includes_store_cluster_unknown_demographics_and_oof_dr_ope(synthetic_confounded_hh_panel):
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    bal_features = set(res["diagnostics"]["balance_table"]["feature"])
+    assert "has_demographics" in bal_features
+    assert any(f.startswith("cluster_") for f in bal_features)
+    assert any(f.startswith("age_") or f.startswith("income_") for f in bal_features)
+    assert res["dr_ope_summary"]["evaluation_mode"] == "out_of_fold_cross_fitted"
+
+
+def test_causal_core_strict_refutation_logic_and_extreme_positivity_fallback(synthetic_confounded_hh_panel):
+    from causalshield.causal_core import _evaluate_refutation_pass
+
+    # Significant placebo with new=45 vs base=100 MUST fail
+    assert _evaluate_refutation_pass("Placebo Treatment", base_val=100.0, new_val=45.0, p_val=0.001) is False
+    # Sign flip on Data Subset MUST fail
+    assert _evaluate_refutation_pass("Data Subset", base_val=5.0, new_val=-2.0, p_val=0.20) is False
+
+    # Extreme separation across confounders pushing propensity scores beyond [0.05, 0.95] must not crash
+    df = synthetic_confounded_hh_panel.iloc[:60].copy().reset_index(drop=True)
+    df["treated"] = (np.arange(len(df)) < 30).astype(int)
+    for col in ["pre_monetary", "pre_frequency", "pre_avg_basket", "pre_coupon_redemptions"]:
+        df[col] = np.where(df["treated"] == 1, 1000.0, 1.0)
+    res = run_causal_analysis(df, propensity_bounds=(0.05, 0.95), random_state=42)
+    assert res["diagnostics"]["positivity_warning"] is True
+    assert np.isfinite(res["ate_comparison"]["ate"]).all()
+    assert not res["household_cate"]["cate"].isna().any()
