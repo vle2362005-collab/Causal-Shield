@@ -50,3 +50,12 @@ def test_fairness_handles_sparse_demographic_subgroups_safely(sample_hh_cate):
     assert "Unknown" not in set(age_tbl["group"])
     assert age_tbl.set_index("group").loc["65+", "status"] == "INSUFFICIENT_DATA"
     assert set(age_tbl["status"]).issubset({"PASS", "WARN", "INSUFFICIENT_DATA"})
+
+
+def test_fairness_marks_all_sparse_subgroups_as_insufficient_data_not_pass(sample_hh_cate):
+    # Only 3 known-demographic households total -> every subgroup has n < 5
+    df = sample_hh_cate.iloc[:3].copy()
+    df["selected"] = True
+    audit = run_fairness_audit(df, protected_cols=["age_desc", "income_desc"], min_group_size=5)
+    assert audit["overall_status"] == "INSUFFICIENT_DATA"
+    assert audit["overall_pass"] is False

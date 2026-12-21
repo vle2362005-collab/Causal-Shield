@@ -72,8 +72,11 @@ def _rct_qini_curve(
         random_gains.append(overall_ate * k)
 
     x_axis = np.concatenate([[0.0], pct_grid])
-    auuc = float(np.trapezoid(gains, x_axis))
-    auuc_rand = float(np.trapezoid(random_gains, x_axis))
+    gains_arr = np.asarray(gains, dtype=float)
+    rand_arr = np.asarray(random_gains, dtype=float)
+    dx = np.diff(x_axis)
+    auuc = float(np.sum(0.5 * (gains_arr[1:] + gains_arr[:-1]) * dx))
+    auuc_rand = float(np.sum(0.5 * (rand_arr[1:] + rand_arr[:-1]) * dx))
     qini_coeff = auuc - auuc_rand
     return pd.DataFrame(rows), qini_coeff, auuc, uplift_20, uplift_30
 

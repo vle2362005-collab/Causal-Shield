@@ -69,6 +69,10 @@ def build_dunnhumby_panels(
             raise ValueError(f"Campaign {target_campaign} not found in campaign_desc.csv")
         start_day, end_day, campaign_type = int(row[0]), int(row[1]), str(row[2])
         post_end_day = end_day + int(post_window_buffer_days)
+        sw_row = con.execute(
+            f"SELECT MIN(WEEK_NO) FROM tx WHERE DAY >= {start_day}"
+        ).fetchone()
+        start_week = int(sw_row[0]) if (sw_row is not None and sw_row[0] is not None) else ((start_day - 1) // 7 + 1)
 
         # Deterministic store clusters from pre-treatment store revenue quantiles (prevents leakage)
         con.execute(
@@ -170,7 +174,7 @@ def build_dunnhumby_panels(
                         SUM(GREATEST(t.SALES_VALUE, 0.0)) AS pre_monetary,
                         SUM(GREATEST(t.SALES_VALUE, 0.0)) / NULLIF(COUNT(DISTINCT t.BASKET_ID), 0) AS pre_avg_basket
                     FROM tx t
-                    WHERE t.DAY < {start_day}
+                    WHERE t.DAY < {start_day} AND t.WEEK_NO < {start_week}
                     GROUP BY t.household_key
                 ),
                 pre_primary_cluster AS (
@@ -232,7 +236,7 @@ def build_dunnhumby_panels(
                         ON t.WEEK_NO = cw.week_no
                         AND COALESCE(sc.store_cluster, 'CLUSTER_1') = cw.store_cluster
                         AND COALESCE(NULLIF(TRIM(p.DEPARTMENT), ''), 'OTHER') = cw.department
-                    WHERE t.DAY < {start_day}
+                    WHERE t.DAY < {start_day} AND t.WEEK_NO < {start_week}
                     GROUP BY t.household_key
                 ),
                 itt_target AS (

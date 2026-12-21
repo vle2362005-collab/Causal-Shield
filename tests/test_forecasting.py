@@ -24,3 +24,21 @@ def test_shap_drivers_returned_for_alerted_series(synthetic_weekly_panel):
     assert not drivers.empty
     assert {"store_cluster", "department", "feature", "shap_value", "direction"}.issubset(drivers.columns)
     assert any((drivers["store_cluster"] == "CLUSTER_1") & (drivers["department"] == "GROCERY"))
+
+
+def test_forecasting_fills_zero_weeks_and_normalizes_shap_away_from_raw_scale(synthetic_weekly_panel):
+    # Remove week 59 from CLUSTER_2/DRUG GM to simulate a zero-sales week missing from transaction aggregates
+    df = synthetic_weekly_panel[
+        ~((synthetic_weekly_panel["store_cluster"] == "CLUSTER_2") & (synthetic_weekly_panel["department"] == "DRUG GM") & (synthetic_weekly_panel["week_no"] == 59))
+    ].copy()
+    res = run_conformal_early_warning(df, alpha=0.10, test_weeks=8, cal_weeks=10)
+    preds = res["predictions"]
+    filled_row = preds[
+        (preds["store_cluster"] == "CLUSTER_2") & (preds["department"] == "DRUG GM") & (preds["week_no"] == 59)
+    ]
+    assert len(filled_row) == 1
+    assert float(filled_row["actual_sales"].iloc[0]) == 0.0
+    assert bool(filled_row["is_decline_alert"].iloc[0]) is True
+    # Normalized-ratio model must not rely on raw series_train_mean as a SHAP feature
+    assert "series_train_mean" not in set(res["shap_drivers"]["feature"])
+    assert "cal_miscoverage_rate" in res["metrics"]

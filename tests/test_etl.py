@@ -65,3 +65,45 @@ def test_etl_excludes_post_treatment_transactions_from_confounders(mini_dunnhumb
     assert hh.loc[1, "pre_monetary"] < 500.0
     assert hh.loc[1, "pre_coupon_redemptions"] == 0
     assert hh.loc[1, "outcome_sales"] >= 9999.0
+
+
+def test_validate_dunnhumby_handles_mixed_alphanumeric_causal_data_past_sniff_window(mini_dunnhumby_dir):
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "src" / "causalshield" / "data_check.py").read_text(encoding="utf-8")
+    assert "all_varchar=true" in src
+    # Write 25,000 numeric '0' rows before alphanumeric 'A' to exceed DuckDB's 20,480-row sniff window
+    n_num = 25000
+    causal = pd.DataFrame(
+        {
+            "PRODUCT_ID": [101] * (n_num + 5),
+            "STORE_ID": [301] * (n_num + 5),
+            "WEEK_NO": [1] * (n_num + 5),
+            "display": ["0"] * n_num + ["A"] * 5,
+            "mailer": ["0"] * n_num + ["A"] * 5,
+        }
+    )
+    causal.to_csv(mini_dunnhumby_dir / "causal_data.csv", index=False)
+    counts = validate_dunnhumby_dir(mini_dunnhumby_dir)
+    assert counts["causal_data.csv"] == n_num + 5
+
+
+def test_etl_excludes_launch_week_causal_exposure(mini_dunnhumby_dir, tmp_path):
+    # Campaign 18 starts on DAY=140 (WEEK_NO=20). Put display/mailer ONLY in WEEK_NO=20 and 0 before.
+    causal = pd.read_csv(mini_dunnhumby_dir / "causal_data.csv")
+    causal["display"] = causal["WEEK_NO"].apply(lambda w: "A" if w == 20 else "0")
+    causal["mailer"] = causal["WEEK_NO"].apply(lambda w: "A" if w == 20 else "0")
+    causal.to_csv(mini_dunnhumby_dir / "causal_data.csv", index=False)
+
+    # Ensure household 2 has a transaction on DAY=138 (same launch week WEEK_NO=20, DAY < 140)
+    tx = pd.read_csv(mini_dunnhumby_dir / "transaction_data.csv")
+    extra = tx.iloc[[0]].copy()
+    extra["household_key"] = 2
+    extra["BASKET_ID"] = 999999
+    extra["DAY"] = 138
+    extra["WEEK_NO"] = 20
+    pd.concat([tx, extra], ignore_index=True).to_csv(mini_dunnhumby_dir / "transaction_data.csv", index=False)
+
+    out = build_dunnhumby_panels(mini_dunnhumby_dir, tmp_path, target_campaign=18, n_store_clusters=2)
+    hh = pd.read_parquet(out["household_panel"]).set_index("household_key")
+    assert hh.loc[2, "pre_display_exposure"] == 0.0
+    assert hh.loc[2, "pre_mailer_exposure"] == 0.0

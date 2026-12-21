@@ -18,3 +18,12 @@ def test_hillstrom_bias_recovery_reduces_naive_error(mini_hillstrom_df):
     assert {"qini_causal", "qini_rfm", "qini_predictive", "auuc_causal", "uplift_at_20_causal", "uplift_at_30_causal"}.issubset(
         res["summary_metrics"].keys()
     )
+
+
+def test_packaging_compatibility_for_streamlit_cloud_and_numpy():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    req_text = (root / "requirements.txt").read_text(encoding="utf-8")
+    assert "streamlit>=1.50.0" in req_text
+    hill_src = (root / "src" / "causalshield" / "hillstrom_bench.py").read_text(encoding="utf-8")
+    assert "np.trapezoid(" not in hill_src

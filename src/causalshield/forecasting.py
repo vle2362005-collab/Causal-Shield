@@ -1,4 +1,4 @@
-"""Layer 2: Chronological LightGBM forecasting, Split Conformal early-warning, and SHAP drivers."""
+"""Layer 2: Chronological normalized-ratio LightGBM forecasting, Split Conformal early-warning, and SHAP drivers."""
 
 from __future__ import annotations
 
@@ -11,10 +11,9 @@ import shap
 
 
 FEATURE_COLS: list[str] = [
-    "lag_4",
-    "rolling_mean_8",
-    "rolling_std_8",
-    "series_train_mean",
+    "norm_lag_4",
+    "norm_rolling_mean_8",
+    "norm_rolling_std_8",
     "week_sin",
     "week_cos",
     "display_rate",
@@ -48,15 +47,18 @@ def run_conformal_early_warning(
     max_series: int = 40,
     random_state: int = 42,
 ) -> dict[str, Any]:
-    """Train chronological LightGBM forecaster with Split Conformal intervals and SHAP root-cause drivers.
+    """Train chronological normalized-ratio LightGBM with Split Conformal intervals and SHAP drivers.
 
-    All lag/rolling features use strictly past observations (`shift >= 1`) and `series_train_mean`
-    is computed strictly on the training window to prevent any temporal leakage.
+    Key methodological guarantees:
+    - Reindexes each active `(store_cluster, department)` onto a complete contiguous `week_no` grid,
+      filling missing zero-sales weeks with `0.0` so sudden stockout/zero-demand drops still trigger alerts.
+    - Predicts scale-normalized demand `sales_value / series_train_mean` (computed strictly on train split)
+      so SHAP explains genuine decline drivers (seasonality, display/mailer, momentum) instead of raw scale.
+    - Uses annual Seasonal Naive (`lag_52` -> fallback `lag_4` -> `lag_1`) as baseline.
     """
     df = weekly_df.copy()
     df = df.sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
 
-    # Filter to series with enough history and keep top-revenue series if dataset has many tiny departments
     series_stats = (
         df.groupby(["store_cluster", "department"], as_index=False)
         .agg(n_weeks=("week_no", "nunique"), total_sales=("sales_value", "sum"))
@@ -67,42 +69,60 @@ def run_conformal_early_warning(
     if valid_series.empty:
         valid_series = series_stats.sort_values("total_sales", ascending=False).head(max_series)
 
-    df = df.merge(valid_series[["store_cluster", "department"]], on=["store_cluster", "department"], how="inner")
+    # Complete contiguous week grid so missing zero-sales weeks are represented explicitly
+    min_w, max_w = int(df["week_no"].min()), int(df["week_no"].max())
+    all_weeks = pd.DataFrame({"week_no": np.arange(min_w, max_w + 1, dtype=int)})
+    all_weeks["week_of_year"] = ((all_weeks["week_no"] - 1) % 52) + 1
+    grid = valid_series[["store_cluster", "department"]].merge(all_weeks, how="cross")
+
+    value_cols = ["store_cluster", "department", "week_no", "sales_value", "quantity", "active_households", "display_rate", "mailer_rate"]
+    present_cols = [c for c in value_cols if c in df.columns]
+    df = grid.merge(df[present_cols], on=["store_cluster", "department", "week_no"], how="left")
+    for fill_col in ["sales_value", "quantity", "active_households", "display_rate", "mailer_rate"]:
+        if fill_col in df.columns:
+            df[fill_col] = df[fill_col].fillna(0.0)
+
+    df = df.sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
 
     unique_weeks = np.sort(df["week_no"].unique())
     n_weeks = len(unique_weeks)
     if n_weeks < 8:
         raise ValueError(f"Need at least 8 unique weeks for temporal train/cal/test split, got {n_weeks}")
 
-    # Adapt split lengths cleanly when panel is shorter (e.g., miniature test fixtures)
     eff_test = min(test_weeks, max(2, n_weeks // 5))
     eff_cal = min(cal_weeks, max(2, n_weeks // 5))
     train_end_week = int(unique_weeks[-(eff_test + eff_cal) - 1])
     cal_end_week = int(unique_weeks[-eff_test - 1])
 
-    # Strictly causal features per (store_cluster, department)
-    grp = df.groupby(["store_cluster", "department"], sort=False)["sales_value"]
-    df["lag_1"] = grp.shift(1)
-    df["lag_4"] = grp.shift(4).fillna(df["lag_1"])
-    df["rolling_mean_8"] = grp.transform(lambda s: s.shift(1).rolling(8, min_periods=1).mean())
-    df["rolling_std_8"] = grp.transform(lambda s: s.shift(1).rolling(8, min_periods=2).std()).fillna(0.0)
-    df["naive_sales"] = df["lag_4"].fillna(df["lag_1"])
-
-    df["week_sin"] = np.sin(2.0 * np.pi * df["week_of_year"] / 52.0)
-    df["week_cos"] = np.cos(2.0 * np.pi * df["week_of_year"] / 52.0)
-
-    # Compute series scale strictly on train window (zero leakage)
+    # Compute series scale strictly on train split (zero temporal leakage)
     train_scale = (
         df[df["week_no"] <= train_end_week]
         .groupby(["store_cluster", "department"], as_index=False)["sales_value"]
         .mean()
         .rename(columns={"sales_value": "series_train_mean"})
     )
-    global_train_mean = float(df.loc[df["week_no"] <= train_end_week, "sales_value"].mean())
+    global_train_mean = max(float(df.loc[df["week_no"] <= train_end_week, "sales_value"].mean()), 1.0)
     df = df.merge(train_scale, on=["store_cluster", "department"], how="left")
     df["series_train_mean"] = df["series_train_mean"].fillna(global_train_mean).clip(lower=1.0)
+    df["norm_sales"] = df["sales_value"] / df["series_train_mean"]
 
-    # Encode store_cluster and department deterministically
+    # Strictly causal lagged features per (store_cluster, department)
+    grp_raw = df.groupby(["store_cluster", "department"], sort=False)["sales_value"]
+    grp_norm = df.groupby(["store_cluster", "department"], sort=False)["norm_sales"]
+
+    df["lag_1"] = grp_raw.shift(1)
+    df["lag_4"] = grp_raw.shift(4).fillna(df["lag_1"])
+    df["lag_52"] = grp_raw.shift(52)
+    df["naive_sales"] = df["lag_52"].fillna(df["lag_4"]).fillna(df["lag_1"])
+
+    df["norm_lag_1"] = grp_norm.shift(1)
+    df["norm_lag_4"] = grp_norm.shift(4).fillna(df["norm_lag_1"])
+    df["norm_rolling_mean_8"] = grp_norm.transform(lambda s: s.shift(1).rolling(8, min_periods=1).mean())
+    df["norm_rolling_std_8"] = grp_norm.transform(lambda s: s.shift(1).rolling(8, min_periods=2).std()).fillna(0.0)
+
+    df["week_sin"] = np.sin(2.0 * np.pi * df["week_of_year"] / 52.0)
+    df["week_cos"] = np.cos(2.0 * np.pi * df["week_of_year"] / 52.0)
+
     cluster_cats = sorted(df["store_cluster"].astype(str).unique())
     dept_cats = sorted(df["department"].astype(str).unique())
     cluster_map = {c: i for i, c in enumerate(cluster_cats)}
@@ -110,9 +130,7 @@ def run_conformal_early_warning(
     df["cluster_code"] = df["store_cluster"].astype(str).map(cluster_map).astype(int)
     df["dept_code"] = df["department"].astype(str).map(dept_map).astype(int)
 
-    # Drop leading rows without lag_1
-    model_df = df.dropna(subset=["lag_1", "lag_4", "rolling_mean_8"]).copy()
-
+    model_df = df.dropna(subset=["lag_1", "norm_lag_4", "norm_rolling_mean_8"]).copy()
     train_df = model_df[model_df["week_no"] <= train_end_week]
     cal_df = model_df[(model_df["week_no"] > train_end_week) & (model_df["week_no"] <= cal_end_week)]
     test_df = model_df[model_df["week_no"] > cal_end_week].copy()
@@ -127,20 +145,21 @@ def run_conformal_early_warning(
         random_state=random_state,
         verbose=-1,
     )
-    model.fit(train_df[FEATURE_COLS], train_df["sales_value"])
+    model.fit(train_df[FEATURE_COLS], train_df["norm_sales"])
 
-    # Split Conformal calibration using scale-normalized residuals |y - y_hat| / series_train_mean
-    cal_preds = np.clip(model.predict(cal_df[FEATURE_COLS]), 0.0, None)
-    cal_scales = cal_df["series_train_mean"].to_numpy(dtype=float)
-    cal_scores = np.abs(cal_df["sales_value"].to_numpy(dtype=float) - cal_preds) / cal_scales
+    # Split Conformal calibration on normalized residuals |norm_y - norm_y_hat|
+    cal_norm_preds = np.clip(model.predict(cal_df[FEATURE_COLS]), 0.0, None)
+    cal_scores = np.abs(cal_df["norm_sales"].to_numpy(dtype=float) - cal_norm_preds)
+    cal_lower_excursions = (cal_df["norm_sales"].to_numpy(dtype=float) - cal_norm_preds)
 
     n_cal = len(cal_scores)
     q_level = min(1.0, float(np.ceil((n_cal + 1) * (1.0 - alpha)) / max(n_cal, 1)))
     q_hat = float(np.quantile(cal_scores, q_level, method="higher")) if n_cal > 0 else 0.15
 
-    # Predict on test window with conformal intervals
-    test_preds = np.clip(model.predict(test_df[FEATURE_COLS]), 0.0, None)
+    # Predict on test window and rescale back to dollars
+    test_norm_preds = np.clip(model.predict(test_df[FEATURE_COLS]), 0.0, None)
     test_scales = test_df["series_train_mean"].to_numpy(dtype=float)
+    test_preds = test_norm_preds * test_scales
     half_width = q_hat * test_scales
 
     test_df["actual_sales"] = test_df["sales_value"].to_numpy(dtype=float)
@@ -155,15 +174,19 @@ def run_conformal_early_warning(
     )
 
     in_interval = (test_df["actual_sales"] >= test_df["lower_bound"]) & (test_df["actual_sales"] <= test_df["upper_bound"])
-    # Approximate false-alarm rate from calibration upper/lower excursion rate vs alpha
-    cal_out = float(np.mean(cal_scores > q_hat)) if n_cal > 0 else 0.0
+    cal_miscoverage = float(np.mean(cal_scores > q_hat)) if n_cal > 0 else 0.0
+    cal_lower_tail = float(np.mean(cal_lower_excursions < -q_hat)) if n_cal > 0 else 0.0
 
-    # Lead time: for each series with alerts, how many weeks before end of test window the first alert fired
-    max_test_week = int(test_df["week_no"].max())
+    # Lead time: weeks from first alert to each alerted series' trough week (honest early-detection lead)
     alerted_rows = test_df[test_df["is_decline_alert"]]
     if not alerted_rows.empty:
-        first_alerts = alerted_rows.groupby(["store_cluster", "department"])["week_no"].min()
-        avg_lead_time = float(np.mean(max_test_week - first_alerts + 1))
+        lead_times = []
+        for (cl, dp), grp_s in alerted_rows.groupby(["store_cluster", "department"]):
+            first_alert_w = int(grp_s["week_no"].min())
+            series_test = test_df[(test_df["store_cluster"] == cl) & (test_df["department"] == dp)]
+            trough_w = int(series_test.loc[series_test["actual_sales"].idxmin(), "week_no"])
+            lead_times.append(max(0, trough_w - first_alert_w))
+        avg_lead_time = float(np.mean(lead_times))
     else:
         avg_lead_time = 0.0
 
@@ -175,7 +198,8 @@ def run_conformal_early_warning(
         "empirical_coverage": round(float(in_interval.mean()), 4),
         "target_coverage": round(1.0 - alpha, 4),
         "conformal_q_hat": round(q_hat, 4),
-        "false_alarm_rate": round(cal_out, 4),
+        "cal_miscoverage_rate": round(cal_miscoverage, 4),
+        "false_alarm_rate": round(cal_lower_tail, 4),
         "n_alerts": int(test_df["is_decline_alert"].sum()),
         "n_alerted_series": int(alerted_rows[["store_cluster", "department"]].drop_duplicates().shape[0]),
         "avg_lead_time_weeks": round(avg_lead_time, 2),
@@ -183,7 +207,7 @@ def run_conformal_early_warning(
         "cal_end_week": cal_end_week,
     }
 
-    # SHAP root-cause drivers for alerted series (or top-volume test series if no alerts triggered)
+    # SHAP root-cause drivers on normalized-ratio model (directly explains relative decline vs series baseline)
     shap_target = alerted_rows if not alerted_rows.empty else test_df.head(min(20, len(test_df)))
     driver_rows = []
     if not shap_target.empty:

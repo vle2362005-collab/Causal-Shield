@@ -9,6 +9,6 @@ shap>=0.45.0
 dowhy>=0.11.1
 econml>=0.15.1
 plotly>=5.22.0
-streamlit>=1.38.0
+streamlit>=1.50.0
 requests>=2.32.0
 pytest>=8.2.0

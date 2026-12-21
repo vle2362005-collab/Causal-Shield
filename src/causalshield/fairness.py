@@ -31,6 +31,7 @@ def run_fairness_audit(
 
     group_tables: dict[str, pd.DataFrame] = {}
     any_warn = False
+    n_eligible_groups = 0
 
     for col in protected_cols:
         if col not in audited_df.columns:
@@ -55,6 +56,7 @@ def run_fairness_audit(
         grouped["selection_rate"] = grouped["n_selected"] / grouped["n_households"].clip(lower=1)
 
         eligible = grouped[grouped["n_households"] >= min_group_size]
+        n_eligible_groups += int(len(eligible))
         max_rate = float(eligible["selection_rate"].max()) if not eligible.empty else 0.0
 
         ratios: list[float | None] = []
@@ -80,12 +82,24 @@ def run_fairness_audit(
         grouped["status"] = statuses
         group_tables[col] = grouped.sort_values("group").reset_index(drop=True)
 
+    if n_eligible_groups == 0:
+        overall_status = "INSUFFICIENT_DATA"
+        overall_pass = False
+    elif any_warn:
+        overall_status = "WARN"
+        overall_pass = False
+    else:
+        overall_status = "PASS"
+        overall_pass = True
+
     return {
         "missing_demographics_pct": missing_pct,
         "n_audited": n_audited,
         "n_total": n_total,
+        "n_eligible_groups": n_eligible_groups,
         "min_group_size": int(min_group_size),
         "disparate_impact_threshold": float(disparate_impact_threshold),
         "group_tables": group_tables,
-        "overall_pass": not any_warn,
+        "overall_status": overall_status,
+        "overall_pass": overall_pass,
     }

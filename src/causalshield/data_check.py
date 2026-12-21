@@ -60,12 +60,12 @@ def validate_dunnhumby_dir(raw_dir: Path) -> dict[str, int]:
     con = duckdb.connect()
     try:
         for fname, req_cols in DUNNHUMBY_REQUIRED_FILES.items():
-            fpath = (raw_dir / fname).as_posix()
+            fpath = (raw_dir / fname).as_posix().replace("'", "''")
             header_cols = set(pd.read_csv(raw_dir / fname, nrows=0).columns)
             missing_cols = req_cols - header_cols
             if missing_cols:
                 raise ValueError(f"{fname} is missing required column(s): {sorted(missing_cols)}")
-            row_count = con.execute(f"SELECT COUNT(*) FROM read_csv_auto('{fpath}')").fetchone()[0]
+            row_count = con.execute(f"SELECT COUNT(*) FROM read_csv_auto('{fpath}', all_varchar=true)").fetchone()[0]
             counts[fname] = int(row_count)
     finally:
         con.close()
@@ -83,7 +83,8 @@ def validate_hillstrom_csv(csv_path: Path) -> int:
         raise ValueError(f"Hillstrom CSV missing columns: {sorted(missing_cols)}")
     con = duckdb.connect()
     try:
-        return int(con.execute(f"SELECT COUNT(*) FROM read_csv_auto('{csv_path.as_posix()}')").fetchone()[0])
+        safe_path = csv_path.as_posix().replace("'", "''")
+        return int(con.execute(f"SELECT COUNT(*) FROM read_csv_auto('{safe_path}', all_varchar=true)").fetchone()[0])
     finally:
         con.close()
 

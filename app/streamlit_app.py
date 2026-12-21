@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
+
+_SRC_DIR = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -176,67 +182,83 @@ def main() -> None:
             .sum()
             .sort_values("is_decline_alert", ascending=False)
         )
-        options = [f"{r.store_cluster} | {r.department} ({int(r.is_decline_alert)} cảnh báo)" for r in series_pairs.itertuples()]
-        selected_opt = st.selectbox("Chọn Cụm Cửa hàng × Ngành hàng để kiểm tra:", options)
-        sel_cluster, sel_dept = selected_opt.split(" | ")[0], selected_opt.split(" | ")[1].split(" (")[0]
-
-        sub_fc = fc_preds[(fc_preds["store_cluster"] == sel_cluster) & (fc_preds["department"] == sel_dept)].sort_values("week_no")
-
-        fig_fc = go.Figure()
-        fig_fc.add_trace(
-            go.Scatter(
-                x=list(sub_fc["week_no"]) + list(sub_fc["week_no"])[::-1],
-                y=list(sub_fc["upper_bound"]) + list(sub_fc["lower_bound"])[::-1],
-                fill="toself",
-                fillcolor="rgba(37, 99, 235, 0.15)",
-                line=dict(color="rgba(255,255,255,0)"),
-                name="Dải tin cậy Conformal (1 - α)",
+        if series_pairs.empty:
+            st.info("Chưa có chuỗi dữ liệu dự báo trong cửa sổ kiểm thử.")
+            sel_cluster, sel_dept = "ALL", "ALL"
+        else:
+            pair_options = [(str(r.store_cluster), str(r.department), int(r.is_decline_alert)) for r in series_pairs.itertuples()]
+            sel_pair = st.selectbox(
+                "Chọn Cụm Cửa hàng × Ngành hàng để kiểm tra:",
+                pair_options,
+                format_func=lambda p: f"{p[0]} | {p[1]} ({p[2]} cảnh báo)",
             )
-        )
-        fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["pred_sales"], mode="lines", name="Dự báo LightGBM", line=dict(color="#2563eb")))
-        fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["actual_sales"], mode="lines+markers", name="Doanh số thực tế", line=dict(color="#0f172a")))
-        alerts_pt = sub_fc[sub_fc["is_decline_alert"]]
-        if not alerts_pt.empty:
+            sel_cluster, sel_dept, sel_alert_cnt = sel_pair
+
+            if st.button(
+                f"🎯 Chuyển cụm/ngành hàng ({sel_cluster} · {sel_dept}) sang Tab 3 để tối ưu giải cứu",
+                key="handoff_tab1_to_tab3",
+            ):
+                st.session_state["tab3_cluster"] = sel_cluster
+                st.session_state["tab3_dept"] = sel_dept
+                st.success(f"Đã đồng bộ bộ lọc sang Tab 3: **{sel_cluster} | {sel_dept}** ({sel_alert_cnt} cảnh báo).")
+
+            sub_fc = fc_preds[(fc_preds["store_cluster"] == sel_cluster) & (fc_preds["department"] == sel_dept)].sort_values("week_no")
+
+            fig_fc = go.Figure()
             fig_fc.add_trace(
                 go.Scatter(
-                    x=alerts_pt["week_no"],
-                    y=alerts_pt["actual_sales"],
-                    mode="markers",
-                    name="Cảnh báo sụt giảm bất thường",
-                    marker=dict(color="#dc2626", size=11, symbol="x"),
+                    x=list(sub_fc["week_no"]) + list(sub_fc["week_no"])[::-1],
+                    y=list(sub_fc["upper_bound"]) + list(sub_fc["lower_bound"])[::-1],
+                    fill="toself",
+                    fillcolor="rgba(37, 99, 235, 0.15)",
+                    line=dict(color="rgba(255,255,255,0)"),
+                    name="Dải tin cậy Conformal (1 - α)",
                 )
             )
-        fig_fc.update_layout(
-            title=f"Dự báo & Dải Conformal: {sel_cluster} — {sel_dept} (theo tuần tương đối WEEK_NO)",
-            xaxis_title="Tuần (WEEK_NO)",
-            yaxis_title="Doanh số ($)",
-            height=380,
-        )
-        st.plotly_chart(fig_fc, width="stretch")
-
-        col_l, col_r = st.columns(2)
-        with col_l:
-            st.markdown("**Top yếu tố giải thích nguyên nhân (SHAP Drivers)**")
-            sub_shap = shap_df[(shap_df["store_cluster"] == sel_cluster) & (shap_df["department"] == sel_dept)].head(8)
-            if not sub_shap.empty:
-                fig_shap = px.bar(
-                    sub_shap.sort_values("shap_value"),
-                    x="shap_value",
-                    y="feature",
-                    orientation="h",
-                    color="direction",
-                    color_discrete_map={"positive": "#16a34a", "negative": "#dc2626"},
+            fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["pred_sales"], mode="lines", name="Dự báo LightGBM", line=dict(color="#2563eb")))
+            fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["actual_sales"], mode="lines+markers", name="Doanh số thực tế", line=dict(color="#0f172a")))
+            alerts_pt = sub_fc[sub_fc["is_decline_alert"]]
+            if not alerts_pt.empty:
+                fig_fc.add_trace(
+                    go.Scatter(
+                        x=alerts_pt["week_no"],
+                        y=alerts_pt["actual_sales"],
+                        mode="markers",
+                        name="Cảnh báo sụt giảm bất thường",
+                        marker=dict(color="#dc2626", size=11, symbol="x"),
+                    )
                 )
-                fig_shap.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
-                st.plotly_chart(fig_shap, width="stretch")
-            else:
-                st.info("Chuỗi này không kích hoạt cảnh báo sụt giảm trong cửa sổ kiểm thử.")
-        with col_r:
-            st.markdown("**Danh sách cảnh báo sụt giảm gần nhất (Liên kết sang Tab 3)**")
-            alert_tbl = fc_preds[fc_preds["is_decline_alert"]].sort_values("severity_score", ascending=False)[
-                ["week_no", "store_cluster", "department", "actual_sales", "lower_bound", "severity_score"]
-            ].head(10)
-            st.dataframe(alert_tbl, width="stretch", hide_index=True)
+            fig_fc.update_layout(
+                title=f"Dự báo & Dải Conformal: {sel_cluster} — {sel_dept} (theo tuần tương đối WEEK_NO)",
+                xaxis_title="Tuần (WEEK_NO)",
+                yaxis_title="Doanh số ($)",
+                height=380,
+            )
+            st.plotly_chart(fig_fc, width="stretch")
+
+            col_l, col_r = st.columns(2)
+            with col_l:
+                st.markdown("**Top yếu tố giải thích nguyên nhân chuẩn hóa theo nền (SHAP Drivers)**")
+                sub_shap = shap_df[(shap_df["store_cluster"] == sel_cluster) & (shap_df["department"] == sel_dept)].head(8)
+                if not sub_shap.empty:
+                    fig_shap = px.bar(
+                        sub_shap.sort_values("shap_value"),
+                        x="shap_value",
+                        y="feature",
+                        orientation="h",
+                        color="direction",
+                        color_discrete_map={"positive": "#16a34a", "negative": "#dc2626"},
+                    )
+                    fig_shap.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
+                    st.plotly_chart(fig_shap, width="stretch")
+                else:
+                    st.info("Chuỗi này không kích hoạt cảnh báo sụt giảm trong cửa sổ kiểm thử.")
+            with col_r:
+                st.markdown("**Danh sách cảnh báo sụt giảm gần nhất**")
+                alert_tbl = fc_preds[fc_preds["is_decline_alert"]].sort_values("severity_score", ascending=False)[
+                    ["week_no", "store_cluster", "department", "actual_sales", "lower_bound", "severity_score"]
+                ].head(10)
+                st.dataframe(alert_tbl, width="stretch", hide_index=True)
 
     # ------------------------------------------------------------------
     # TAB 2: CAUSAL LAB (3 GIFTS + REFUTATIONS + HILLSTROM RCT PROOF)
@@ -318,10 +340,14 @@ def main() -> None:
         st.subheader("Đầu tư Đúng Khách & Giả lập Lợi nhuận What-If (Filter-Coupled từ Tab 1)")
         clusters = ["ALL"] + sorted(hh_cate["primary_store_cluster"].astype(str).unique().tolist())
         depts = ["ALL"] + sorted(hh_cate["primary_department"].astype(str).unique().tolist())
+        if "tab3_cluster" not in st.session_state or st.session_state["tab3_cluster"] not in clusters:
+            st.session_state["tab3_cluster"] = "ALL"
+        if "tab3_dept" not in st.session_state or st.session_state["tab3_dept"] not in depts:
+            st.session_state["tab3_dept"] = "ALL"
 
         f1, f2, f3, f4, f5 = st.columns(5)
-        f_cluster = f1.selectbox("Lọc Cụm Cửa hàng (từ Tab 1)", clusters, index=0)
-        f_dept = f2.selectbox("Lọc Ngành hàng", depts, index=0)
+        f_cluster = f1.selectbox("Lọc Cụm Cửa hàng (từ Tab 1)", clusters, key="tab3_cluster")
+        f_dept = f2.selectbox("Lọc Ngành hàng", depts, key="tab3_dept")
         campaign_cost = f3.slider("Chi phí voucher/hộ ($)", min_value=1.0, max_value=25.0, value=5.0, step=1.0)
         margin_rate = f4.slider("Biên lãi gộp (%)", min_value=10, max_value=60, value=30, step=5) / 100.0
 
@@ -393,7 +419,12 @@ def main() -> None:
         audit = run_fairness_audit(opt["selected_households"], protected_cols=["age_desc", "income_desc"], min_group_size=5)
 
         e1, e2, e3 = st.columns(3)
-        e1.metric("Trạng thái Công bằng (Quy tắc 4/5 ≥ 0.80)", "ĐẠT (PASS)" if audit["overall_pass"] else "CẢNH BÁO (WARN)")
+        status_label = {
+            "PASS": "ĐẠT (PASS)",
+            "WARN": "CẢNH BÁO (WARN)",
+            "INSUFFICIENT_DATA": "KHÔNG ĐỦ DỮ LIỆU",
+        }.get(audit["overall_status"], audit["overall_status"])
+        e1.metric("Trạng thái Công bằng (Quy tắc 4/5 ≥ 0.80)", status_label)
         e2.metric("Số hộ có nhân khẩu học được kiểm toán", f"{audit['n_audited']} / {audit['n_total']}")
         e3.metric("Tỷ lệ thiếu nhân khẩu học (Minh bạch)", f"{audit['missing_demographics_pct']:.1f}%")
 

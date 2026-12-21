@@ -38,3 +38,31 @@ def test_causal_core_trims_extreme_propensity_scores_without_nan(synthetic_confo
     assert not res["household_cate"]["cate"].isna().any()
     assert np.isfinite(res["ate_comparison"]["ate"]).all()
     assert res["diagnostics"]["n_after_trim"] < res["diagnostics"]["n_total"]
+
+
+def test_causal_core_includes_store_cluster_unknown_demographics_and_oof_dr_ope(synthetic_confounded_hh_panel):
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    bal_features = set(res["diagnostics"]["balance_table"]["feature"])
+    assert "has_demographics" in bal_features
+    assert any(f.startswith("cluster_") for f in bal_features)
+    assert any(f.startswith("age_") or f.startswith("income_") for f in bal_features)
+    assert res["dr_ope_summary"]["evaluation_mode"] == "out_of_fold_cross_fitted"
+
+
+def test_causal_core_strict_refutation_logic_and_extreme_positivity_fallback(synthetic_confounded_hh_panel):
+    from causalshield.causal_core import _evaluate_refutation_pass
+
+    # Significant placebo with new=45 vs base=100 MUST fail
+    assert _evaluate_refutation_pass("Placebo Treatment", base_val=100.0, new_val=45.0, p_val=0.001) is False
+    # Sign flip on Data Subset MUST fail
+    assert _evaluate_refutation_pass("Data Subset", base_val=5.0, new_val=-2.0, p_val=0.20) is False
+
+    # Extreme separation across confounders pushing propensity scores beyond [0.05, 0.95] must not crash
+    df = synthetic_confounded_hh_panel.iloc[:60].copy().reset_index(drop=True)
+    df["treated"] = (np.arange(len(df)) < 30).astype(int)
+    for col in ["pre_monetary", "pre_frequency", "pre_avg_basket", "pre_coupon_redemptions"]:
+        df[col] = np.where(df["treated"] == 1, 1000.0, 1.0)
+    res = run_causal_analysis(df, propensity_bounds=(0.05, 0.95), random_state=42)
+    assert res["diagnostics"]["positivity_warning"] is True
+    assert np.isfinite(res["ate_comparison"]["ate"]).all()
+    assert not res["household_cate"]["cate"].isna().any()
