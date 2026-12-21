@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.superpowers/
+data/raw/
+data/processed/
+artifacts/
+!artifacts/ui_cache/.gitkeep
+.DS_Store
+Thumbs.db
+.env
