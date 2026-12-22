@@ -207,11 +207,15 @@ def _segment_quadrants(
 ) -> np.ndarray:
     """Classify households into the 4 Rubin causal uplift behavioral quadrants.
 
-    Scales threshold up to retail economic break-even (`$5.00 / 0.30 = $16.67`) on high-spend panels
+    Scales threshold to retail economic break-even (`cost / margin_rate`, e.g. `$16.67` USD or `114,285` VND)
     so high-baseline shoppers with sub-breakeven lift are accurately classified as 'Sure Things'.
     """
-    pos_thresh = max(1.0, min(breakeven_lift, 0.04 * y_std))
-    neg_thresh = -max(1.0, min(10.0, 0.03 * y_std))
+    if breakeven_lift > 20.0:
+        pos_thresh = float(breakeven_lift)
+        neg_thresh = -max(1.0, min(0.5 * breakeven_lift, 0.15 * max(y_std, 1.0)))
+    else:
+        pos_thresh = max(1.0, min(breakeven_lift, 0.04 * y_std))
+        neg_thresh = -max(1.0, min(10.0, 0.03 * y_std))
     med_base = float(np.median(baseline_pred))
     return np.where(
         cate > pos_thresh,
@@ -326,6 +330,7 @@ def _cross_fitted_oof_dr_evaluation(
 def run_causal_analysis(
     hh_df: pd.DataFrame,
     propensity_bounds: tuple[float, float] = (0.05, 0.95),
+    breakeven_lift: float = 16.67,
     random_state: int = 42,
 ) -> dict[str, Any]:
     """Run full DoWhy + EconML debiased causal inference, CATE uplift, refutations, and OOF DR-OPE."""
@@ -521,7 +526,12 @@ def run_causal_analysis(
     hh_cate["cate_lower"] = np.round(cate_lo_all, 4)
     hh_cate["cate_upper"] = np.round(cate_hi_all, 4)
     hh_cate["baseline_spend_pred"] = np.round(mu0_all, 4)
-    hh_cate["uplift_segment"] = _segment_quadrants(cate_all, mu0_all, float(np.std(Y_all)))
+    hh_cate["uplift_segment"] = _segment_quadrants(
+        cate_all,
+        mu0_all,
+        float(np.std(Y_all)),
+        breakeven_lift=breakeven_lift,
+    )
 
     diagnostics = {
         "n_total": int(len(df)),

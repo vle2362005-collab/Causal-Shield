@@ -32,7 +32,7 @@ def test_streamlit_renders_four_tabs_with_valid_cache(mini_dunnhumby_dir, mini_h
     at = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
 
     assert not at.exception
-    assert len(at.tabs) == 4
+    assert len(at.tabs) == 5
 
 
 def test_streamlit_src_path_guard_and_tab1_to_tab3_filter_handoff(mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch):
@@ -58,3 +58,23 @@ def test_streamlit_src_path_guard_and_tab1_to_tab3_filter_handoff(mini_dunnhumby
     assert not at.exception
     assert at.session_state["tab3_cluster"] != "ALL"
     assert at.session_state["tab3_dept"] != "ALL"
+
+
+def test_streamlit_tab5_sme_one_click_demo_runs_cleanly(mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at.exception
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    assert len(sme_btn) == 1
+    at = sme_btn[0].click().run(timeout=45)
+    assert not at.exception
+    assert any("Nhóm Đối chứng tự nhiên" in s.value for s in at.success)
