@@ -171,3 +171,40 @@ def test_streamlit_removes_sidebar_promo_note_and_shows_direct_vietnamese_field_
         assert phrase in rendered_texts, f"Missing expected UI annotation: {phrase}"
 
 
+def test_streamlit_tab5_syncs_sme_data_across_all_tabs_with_sidebar_source_toggle(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at.exception
+    assert at.session_state["active_data_source"] == "benchmark"
+
+    # Clicking demo in Tab 5 automatically switches the global data source to SME (VND) across Tabs 1-5
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=60)
+    assert not at.exception
+    assert at.session_state["active_data_source"] == "sme"
+
+    sme_cluster_boxes = [sb for sb in at.selectbox if sb.key == "tab3_cluster_sme"]
+    assert len(sme_cluster_boxes) == 1
+    assert "CN_Quan1" in sme_cluster_boxes[0].options
+    assert "CN_Quan7" in sme_cluster_boxes[0].options
+
+    # Toggle sidebar radio back to international benchmark mode cleanly
+    radios = [r for r in at.sidebar.radio if r.key == "active_data_source"]
+    assert len(radios) == 1
+    at = radios[0].set_value("benchmark").run(timeout=45)
+    assert not at.exception
+    assert at.session_state["active_data_source"] == "benchmark"
+
+
+

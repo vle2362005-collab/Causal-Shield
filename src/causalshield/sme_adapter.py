@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from causalshield.causal_core import run_causal_analysis
+from causalshield.forecasting import run_conformal_early_warning
 from causalshield.optimizer import optimize_promotion_budget
 
 
@@ -36,58 +37,66 @@ def generate_sample_sme_csvs(
     rng = np.random.default_rng(random_state)
     branches = ["CN_Quan1", "CN_Quan7", "CN_ThuDuc"]
     categories = ["ChamSocDa", "TrangDiem", "ThucPhamBoSung"]
+    age_groups = ["18-24", "25-34", "35-44", "45+"]
+    inc_groups = ["Duoi_10Tr", "10_20Tr", "Tren_20Tr"]
     campaign_date = pd.Timestamp("2026-11-01")
+    history_days = 140  # 20 full pre-campaign weeks + 4 full post-campaign weeks = 24 weeks
 
     invoice_rows: list[dict[str, Any]] = []
     campaign_rows: list[dict[str, Any]] = []
 
     for i in range(1, n_customers + 1):
         cust_id = f"090{1000000 + i:07d}"
-        branch = str(rng.choice(branches, p=[0.4, 0.35, 0.25]))
-        cat = str(rng.choice(categories, p=[0.5, 0.3, 0.2]))
+        branch = str(rng.choice(branches, p=[0.38, 0.37, 0.25]))
+        cat = str(rng.choice(categories, p=[0.48, 0.32, 0.20]))
+
+        has_demo = bool(rng.random() < 0.65)
+        age_val = str(rng.choice(age_groups, p=[0.22, 0.42, 0.24, 0.12])) if has_demo else "Unknown"
+        inc_val = str(rng.choice(inc_groups, p=[0.28, 0.46, 0.26])) if has_demo else "Unknown"
 
         # Customer latent profile: 30% VIP Sure Things, 35% Persuadables, 25% Lost Causes, 10% Sleeping Dogs
         archetype = str(rng.choice(["VIP_Sure", "Persuadable", "Lost", "Sleeping"], p=[0.30, 0.35, 0.25, 0.10]))
 
         if archetype == "VIP_Sure":
-            n_pre = int(rng.integers(6, 12))
-            last_offset = int(rng.integers(2, 14))
+            last_offset = int(rng.integers(2, 13))
+            step_days = int(rng.integers(12, 16))
+            offsets = np.arange(last_offset, history_days, step_days)
             order_mean = 420_000.0
             treat_prob = 0.82  # Staff heavily over-targeted VIPs!
-            base_post = 950_000.0
+            base_post = 960_000.0
             true_lift = 0.0
         elif archetype == "Persuadable":
-            n_pre = int(rng.integers(2, 6))
-            last_offset = int(rng.integers(22, 65))
+            last_offset = int(rng.integers(22, 56))
+            step_days = int(rng.integers(24, 34))
+            offsets = np.arange(last_offset, history_days, step_days)
             order_mean = 240_000.0
             treat_prob = 0.38
-            base_post = 180_000.0
+            base_post = 190_000.0
             true_lift = 360_000.0
         elif archetype == "Sleeping":
-            n_pre = int(rng.integers(4, 8))
-            last_offset = int(rng.integers(5, 20))
+            last_offset = int(rng.integers(5, 19))
+            step_days = int(rng.integers(18, 25))
+            offsets = np.arange(last_offset, history_days, step_days)
             order_mean = 330_000.0
             treat_prob = 0.65
             base_post = 520_000.0
             true_lift = -180_000.0
         else:  # Lost Cause
-            n_pre = int(rng.integers(1, 3))
-            last_offset = int(rng.integers(55, 110))
-            order_mean = 140_000.0
+            last_offset = int(rng.integers(55, 115))
+            n_extra = int(rng.integers(0, 2))
+            if n_extra > 0 and last_offset + 25 < history_days:
+                offsets = np.array([last_offset, int(rng.integers(last_offset + 20, history_days))])
+            else:
+                offsets = np.array([last_offset])
+            order_mean = 150_000.0
             treat_prob = 0.20
-            base_post = 40_000.0
+            base_post = 45_000.0
             true_lift = 10_000.0
 
-        # Pre-campaign invoices (strictly before 2026-11-01)
-        if n_pre > 1:
-            earlier_offsets = rng.integers(last_offset + 3, 130, size=n_pre - 1)
-            offsets = np.sort(np.append(earlier_offsets, last_offset))[::-1]
-        else:
-            offsets = np.array([last_offset])
-
-        for off in offsets:
-            dt = (campaign_date - pd.Timedelta(days=int(off))).strftime("%Y-%m-%d")
-            amt = round(max(50_000.0, float(rng.normal(order_mean, 45_000.0))), -3)
+        for off in np.sort(offsets)[::-1]:
+            jitter_off = int(np.clip(int(off) + int(rng.integers(-2, 3)), 1, history_days))
+            dt = (campaign_date - pd.Timedelta(days=jitter_off)).strftime("%Y-%m-%d")
+            amt = round(max(50_000.0, float(rng.normal(order_mean, 35_000.0))), -3)
             invoice_rows.append(
                 {
                     "ma_khach_hang": cust_id,
@@ -95,6 +104,8 @@ def generate_sample_sme_csvs(
                     "chi_nhanh": branch,
                     "nhom_hang": cat,
                     "thanh_tien": int(amt),
+                    "do_tuoi": age_val,
+                    "thu_nhap": inc_val,
                 }
             )
 
@@ -108,21 +119,32 @@ def generate_sample_sme_csvs(
                 }
             )
 
-        # Post-campaign spend (2026-11-01 to 2026-11-28)
-        expected_post = max(0.0, base_post + treated * true_lift + float(rng.normal(0.0, 55_000.0)))
+        # Post-campaign spend (2026-11-01 to 2026-11-28 = 4 full weeks)
+        expected_post = max(0.0, base_post + treated * true_lift + float(rng.normal(0.0, 50_000.0)))
         if expected_post >= 60_000.0:
             n_post = 2 if expected_post > 450_000.0 else 1
-            for _ in range(n_post):
-                post_dt = (campaign_date + pd.Timedelta(days=int(rng.integers(1, 28)))).strftime("%Y-%m-%d")
-                invoice_rows.append(
-                    {
-                        "ma_khach_hang": cust_id,
-                        "ngay_mua": post_dt,
-                        "chi_nhanh": branch,
-                        "nhom_hang": cat,
-                        "thanh_tien": int(round(expected_post / n_post, -3)),
-                    }
-                )
+            for p_idx in range(n_post):
+                if n_post == 2:
+                    day_off = int(rng.integers(0, 14)) if p_idx == 0 else int(rng.integers(14, 28))
+                else:
+                    day_off = int(rng.integers(0, 28))
+                order_val = expected_post / n_post
+                # Localized competitor shock in CN_Quan7 | ChamSocDa during the final 2 weeks (days 14..27)
+                if branch == "CN_Quan7" and cat == "ChamSocDa" and day_off >= 14:
+                    order_val *= 0.28
+                if order_val >= 40_000.0:
+                    post_dt = (campaign_date + pd.Timedelta(days=day_off)).strftime("%Y-%m-%d")
+                    invoice_rows.append(
+                        {
+                            "ma_khach_hang": cust_id,
+                            "ngay_mua": post_dt,
+                            "chi_nhanh": branch,
+                            "nhom_hang": cat,
+                            "thanh_tien": int(round(order_val, -3)),
+                            "do_tuoi": age_val,
+                            "thu_nhap": inc_val,
+                        }
+                    )
 
     return pd.DataFrame(invoice_rows), pd.DataFrame(campaign_rows)
 
@@ -250,10 +272,30 @@ def build_sme_household_panel(
     panel["primary_department"] = panel["primary_department"].fillna("TongHop").astype(str)
     panel["outcome_sales"] = panel["outcome_sales"].fillna(0.0)
     panel["outcome_retained"] = panel["outcome_retained"].fillna(0).astype(int)
-    panel["age_desc"] = "Unknown"
-    panel["income_desc"] = "Unknown"
+
+    # Extract optional demographic columns (`do_tuoi`/`age_desc`, `thu_nhap`/`income_desc`) if provided
+    age_map: dict[str, str] = {}
+    inc_map: dict[str, str] = {}
+    for src_df in (inv, camp):
+        for age_col in ("do_tuoi", "age_desc"):
+            if age_col in src_df.columns:
+                sub = src_df[["raw_id", age_col]].dropna().drop_duplicates("raw_id")
+                for r_id, val in zip(sub["raw_id"], sub[age_col]):
+                    sval = str(val).strip()
+                    if sval and sval.lower() not in {"nan", "none", "unknown", ""}:
+                        age_map[str(r_id)] = sval
+        for inc_col in ("thu_nhap", "income_desc"):
+            if inc_col in src_df.columns:
+                sub = src_df[["raw_id", inc_col]].dropna().drop_duplicates("raw_id")
+                for r_id, val in zip(sub["raw_id"], sub[inc_col]):
+                    sval = str(val).strip()
+                    if sval and sval.lower() not in {"nan", "none", "unknown", ""}:
+                        inc_map[str(r_id)] = sval
+
+    panel["age_desc"] = panel["raw_id"].map(lambda k: age_map.get(str(k), "Unknown"))
+    panel["income_desc"] = panel["raw_id"].map(lambda k: inc_map.get(str(k), "Unknown"))
     panel["household_size_desc"] = "Unknown"
-    panel["has_demographics"] = False
+    panel["has_demographics"] = (panel["age_desc"] != "Unknown") | (panel["income_desc"] != "Unknown")
 
     if anonymize_ids:
         panel = panel.drop(columns=["raw_id"])
@@ -380,4 +422,129 @@ def run_sme_quick_analysis(
         "optimization": opt_res,
         "recommended_targets": rec_targets,
         "avoid_targets": avoid_targets,
+    }
+
+
+def build_sme_weekly_panel(
+    invoices_df: pd.DataFrame,
+    campaign_df: pd.DataFrame | None = None,
+) -> dict[str, Any]:
+    """Aggregate raw SME POS invoices into contiguous weekly `(store_cluster, department, week_no)` series."""
+    missing_inv = REQUIRED_INVOICE_COLS - set(invoices_df.columns)
+    if missing_inv:
+        raise ValueError(f"File Hóa đơn thiếu cột bắt buộc: {', '.join(sorted(missing_inv))}.")
+
+    inv = invoices_df.copy()
+    inv["raw_id"] = inv["ma_khach_hang"].astype(str).str.strip()
+    inv["dt"] = pd.to_datetime(inv["ngay_mua"], errors="coerce")
+    inv = inv.dropna(subset=["dt"]).copy()
+    if inv.empty:
+        raise ValueError("Không có dòng hóa đơn hợp lệ sau khi chuẩn hóa ngày mua.")
+
+    inv["thanh_tien"] = pd.to_numeric(inv["thanh_tien"], errors="coerce").fillna(0.0).clip(lower=0.0)
+    inv["store_cluster"] = inv["chi_nhanh"].fillna("CN_Chinh").astype(str) if "chi_nhanh" in inv.columns else "CN_Chinh"
+    inv["department"] = inv["nhom_hang"].fillna("TongHop").astype(str) if "nhom_hang" in inv.columns else "TongHop"
+
+    min_dt = inv["dt"].min().normalize()
+    max_dt = inv["dt"].max().normalize()
+    inv["week_no"] = ((inv["dt"].dt.normalize() - min_dt).dt.days // 7) + 1
+
+    max_w = int(inv["week_no"].max())
+    max_w_start = min_dt + pd.Timedelta(days=(max_w - 1) * 7)
+    if max_w > 8 and (max_dt - max_w_start).days < 5:
+        inv = inv[inv["week_no"] < max_w].copy()
+
+    promo_weeks: set[int] = set()
+    treated_ids: set[str] = set()
+    if campaign_df is not None and "ma_khach_hang" in campaign_df.columns:
+        treated_ids = set(campaign_df["ma_khach_hang"].astype(str).str.strip().unique())
+        if "ngay_gui_ma" in campaign_df.columns:
+            c_dts = pd.to_datetime(campaign_df["ngay_gui_ma"], errors="coerce").dropna()
+            for c_dt in c_dts:
+                w_idx = int(((c_dt.normalize() - min_dt).days // 7) + 1)
+                promo_weeks.add(w_idx)
+
+    inv["is_treated_cust"] = inv["raw_id"].isin(treated_ids).astype(float)
+    weekly = (
+        inv.groupby(["store_cluster", "department", "week_no"], as_index=False)
+        .agg(
+            sales_value=("thanh_tien", "sum"),
+            quantity=("thanh_tien", "count"),
+            active_households=("raw_id", "nunique"),
+            treated_share=("is_treated_cust", "mean"),
+        )
+    )
+    weekly["display_rate"] = 0.0
+    weekly["mailer_rate"] = np.where(weekly["week_no"].isin(promo_weeks), weekly["treated_share"], 0.0)
+    weekly = weekly.drop(columns=["treated_share"]).sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
+
+    return {
+        "weekly_df": weekly,
+        "n_unique_weeks": int(weekly["week_no"].nunique()),
+        "n_invoices": int(len(invoices_df)),
+        "min_date": min_dt.strftime("%Y-%m-%d"),
+        "max_date": max_dt.strftime("%Y-%m-%d"),
+    }
+
+
+def run_sme_full_bundle(
+    invoices_df: pd.DataFrame,
+    campaign_df: pd.DataFrame,
+    voucher_cost: float = 40_000.0,
+    margin_rate: float = 0.35,
+    budget: float = 3_000_000.0,
+    campaign_start_date: str | None = None,
+    post_window_days: int = 30,
+    anonymize_ids: bool = True,
+    random_state: int = 42,
+) -> dict[str, Any]:
+    """Build complete 5-tab CausalShield bundle (Conformal Tab 1 + Causal Tab 2 + Optimizer Tab 3/5 + Fairness Tab 4) in VND."""
+    quick = run_sme_quick_analysis(
+        invoices_df=invoices_df,
+        campaign_df=campaign_df,
+        voucher_cost=voucher_cost,
+        margin_rate=margin_rate,
+        budget=budget,
+        campaign_start_date=campaign_start_date,
+        post_window_days=post_window_days,
+        anonymize_ids=anonymize_ids,
+        random_state=random_state,
+    )
+    wk_info = build_sme_weekly_panel(invoices_df=invoices_df, campaign_df=campaign_df)
+    n_weeks = wk_info["n_unique_weeks"]
+
+    forecast_res: dict[str, Any] | None = None
+    forecast_available = False
+    forecast_reason = ""
+
+    if n_weeks >= 8:
+        eff_window = min(4, max(2, n_weeks // 6))
+        try:
+            forecast_res = run_conformal_early_warning(
+                wk_info["weekly_df"],
+                alpha=0.10,
+                test_weeks=eff_window,
+                cal_weeks=eff_window,
+                min_series_weeks=min(6, max(4, n_weeks // 2)),
+                random_state=random_state,
+            )
+            forecast_available = True
+        except ValueError as exc:
+            forecast_reason = str(exc)
+    else:
+        forecast_reason = (
+            f"Cần tối thiểu 8 tuần lịch sử hóa đơn để chạy mô hình Cảnh báo sớm Conformal ở Tab 1 "
+            f"(file hiện tại có {n_weeks} tuần: {wk_info['min_date']} → {wk_info['max_date']}). "
+            "Các Tab 2, 3, 4 và 5 vẫn hoạt động đầy đủ trên dữ liệu của bạn!"
+        )
+
+    return {
+        **quick,
+        "n_invoices": wk_info["n_invoices"],
+        "n_unique_weeks": n_weeks,
+        "invoice_min_date": wk_info["min_date"],
+        "invoice_max_date": wk_info["max_date"],
+        "forecast_available": forecast_available,
+        "forecast_unavailable_reason": forecast_reason,
+        "forecast": forecast_res,
     }

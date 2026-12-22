@@ -90,3 +90,49 @@ def test_run_sme_quick_analysis_compat_fallback_if_legacy_callable_lacks_breakev
     assert out["panel_summary"]["n_customers"] == 120
     assert "Persuadables" in set(out["causal"]["household_cate"]["uplift_segment"])
 
+
+def test_run_sme_full_bundle_supports_weekly_conformal_and_optional_demographics():
+    from causalshield.sme_adapter import build_sme_household_panel, run_sme_full_bundle
+
+    invoices_df, campaign_df = generate_sample_sme_csvs(n_customers=240, random_state=42)
+    bundle = run_sme_full_bundle(
+        invoices_df=invoices_df,
+        campaign_df=campaign_df,
+        voucher_cost=40000.0,
+        margin_rate=0.35,
+        budget=3000000.0,
+        anonymize_ids=True,
+    )
+    assert bundle["forecast_available"] is True
+    assert not bundle["forecast"]["predictions"].empty
+    assert bundle["forecast"]["metrics"]["n_alerts"] >= 1
+    assert bundle["panel_summary"]["n_customers"] == 240
+
+    # Short 3-week CSV with optional do_tuoi & thu_nhap columns should gracefully disable Tab 1 forecast without crashing
+    short_inv = pd.DataFrame(
+        [
+            {"ma_khach_hang": "0901", "ngay_mua": "2026-10-15", "thanh_tien": 200000, "do_tuoi": "18-24", "thu_nhap": "Duoi10Tr"},
+            {"ma_khach_hang": "0902", "ngay_mua": "2026-10-18", "thanh_tien": 250000, "do_tuoi": "25-34", "thu_nhap": "10-20Tr"},
+            {"ma_khach_hang": "0903", "ngay_mua": "2026-10-20", "thanh_tien": 180000, "do_tuoi": "18-24", "thu_nhap": "Duoi10Tr"},
+            {"ma_khach_hang": "0904", "ngay_mua": "2026-10-22", "thanh_tien": 300000, "do_tuoi": "35-44", "thu_nhap": "Tren20Tr"},
+            {"ma_khach_hang": "0901", "ngay_mua": "2026-11-03", "thanh_tien": 520000, "do_tuoi": "18-24", "thu_nhap": "Duoi10Tr"},
+            {"ma_khach_hang": "0902", "ngay_mua": "2026-11-04", "thanh_tien": 490000, "do_tuoi": "25-34", "thu_nhap": "10-20Tr"},
+            {"ma_khach_hang": "0903", "ngay_mua": "2026-11-05", "thanh_tien": 150000, "do_tuoi": "18-24", "thu_nhap": "Duoi10Tr"},
+            {"ma_khach_hang": "0904", "ngay_mua": "2026-11-06", "thanh_tien": 210000, "do_tuoi": "35-44", "thu_nhap": "Tren20Tr"},
+        ]
+    )
+    short_camp = pd.DataFrame(
+        [
+            {"ma_khach_hang": "0901", "ngay_gui_ma": "2026-11-01"},
+            {"ma_khach_hang": "0902", "ngay_gui_ma": "2026-11-01"},
+        ]
+    )
+    built_demo = build_sme_household_panel(short_inv, short_camp, anonymize_ids=False)
+    assert bool(built_demo["panel"]["has_demographics"].all()) is True
+    assert set(built_demo["panel"]["age_desc"]) == {"18-24", "25-34", "35-44"}
+
+    short_bundle = run_sme_full_bundle(short_inv, short_camp, anonymize_ids=True)
+    assert short_bundle["forecast_available"] is False
+    assert "8 tuần" in short_bundle["forecast_unavailable_reason"]
+
+

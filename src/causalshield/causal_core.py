@@ -278,10 +278,21 @@ def _cross_fitted_oof_dr_evaluation(
 
         m1 = lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state + fold_idx, verbose=-1)
         m0 = lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state + fold_idx, verbose=-1)
-        m1.fit(X_tr[T_tr == 1], Y_tr[T_tr == 1])
-        m0.fit(X_tr[T_tr == 0], Y_tr[T_tr == 0])
-        mu1_oof[va_idx] = m1.predict(X_va)
-        mu0_oof[va_idx] = np.clip(m0.predict(X_va), 0.0, None)
+        if int(np.sum(T_tr == 1)) >= 2:
+            m1.fit(X_tr[T_tr == 1], Y_tr[T_tr == 1])
+            mu1_oof[va_idx] = m1.predict(X_va)
+        else:
+            mu1_oof[va_idx] = float(np.mean(Y_tr[T_tr == 1])) if np.any(T_tr == 1) else float(np.mean(Y_tr))
+
+        if int(np.sum(T_tr == 0)) >= 2:
+            m0.fit(X_tr[T_tr == 0], Y_tr[T_tr == 0])
+            mu0_oof[va_idx] = np.clip(m0.predict(X_va), 0.0, None)
+        else:
+            mu0_oof[va_idx] = max(0.0, float(np.mean(Y_tr[T_tr == 0])) if np.any(T_tr == 0) else float(np.mean(Y_tr)))
+
+        if int(np.sum(T_tr == 1)) < 2 or int(np.sum(T_tr == 0)) < 2:
+            cate_oof[va_idx] = mu1_oof[va_idx] - mu0_oof[va_idx]
+            continue
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
