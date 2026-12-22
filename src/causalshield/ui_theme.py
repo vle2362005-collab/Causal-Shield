@@ -167,33 +167,70 @@ div[data-testid="stMetricDelta"] {{
     font-variant-numeric: tabular-nums !important;
 }}
 
-/* Refined horizontal tabs */
+/* Prominent framed card navigation tabs */
+div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.65rem !important;
+    border-bottom: none !important;
+    background: transparent !important;
+    padding: 0.25rem 0 0.15rem 0 !important;
+    margin-bottom: 1.35rem !important;
+}}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"],
+div[data-testid="stTabs"] [data-baseweb="tab-border"] {{
+    display: none !important;
+}}
 div[data-testid="stTabs"] button[role="tab"] {{
-    font-family: var(--cs-font-sans) !important;
-    font-size: 0.90rem !important;
-    font-weight: 500 !important;
-    color: var(--cs-muted) !important;
-    padding: 0.65rem 0.25rem !important;
-    margin-right: 1.25rem !important;
-    border-bottom: 2px solid transparent !important;
-    transition: color 160ms ease, border-color 160ms ease !important;
+    flex: 1 1 auto !important;
+    min-height: 48px !important;
+    padding: 0.72rem 1.25rem !important;
+    margin: 0 !important;
+    background-color: var(--cs-surface) !important;
+    border: 1.5px solid {PALETTE['border_strong']} !important;
+    border-radius: 10px !important;
+    color: #1F2937 !important;
+    font-family: var(--cs-font-display) !important;
+    font-size: 0.98rem !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease, box-shadow 160ms ease !important;
+}}
+div[data-testid="stTabs"] button[role="tab"] p {{
+    font-family: var(--cs-font-display) !important;
+    font-size: 0.98rem !important;
+    font-weight: 600 !important;
+    color: #1F2937 !important;
+    margin: 0 !important;
+    letter-spacing: -0.01em !important;
 }}
 div[data-testid="stTabs"] button[role="tab"]:hover {{
-    color: var(--cs-ink) !important;
+    background-color: var(--cs-accent-soft) !important;
+    border-color: var(--cs-accent) !important;
+    color: var(--cs-accent) !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 10px rgba(15, 118, 110, 0.09) !important;
+}}
+div[data-testid="stTabs"] button[role="tab"]:hover p {{
+    color: var(--cs-accent) !important;
+}}
+div[data-testid="stTabs"] button[role="tab"]:active {{
+    transform: scale(0.985) !important;
 }}
 div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
-    color: var(--cs-accent) !important;
-    font-weight: 600 !important;
-    border-bottom-color: var(--cs-accent) !important;
-}}
-div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
-    border-bottom: 1px solid var(--cs-border) !important;
-    gap: 0.2rem !important;
-    margin-bottom: 1.15rem !important;
-}}
-div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
     background-color: var(--cs-accent) !important;
-    height: 2px !important;
+    border-color: var(--cs-accent) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.20) !important;
+    transform: none !important;
+}}
+div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p {{
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}}
+div[data-testid="stTabs"] button[role="tab"]:focus-visible {{
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.22) !important;
 }}
 
 /* Tactile minimalist buttons */
