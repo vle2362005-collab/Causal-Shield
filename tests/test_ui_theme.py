@@ -46,8 +46,10 @@ def test_ui_theme_exports_tokens_css_plotly_styler_and_escapes_html():
     assert "#0F766E" in css
     assert "--cs-font-display" in css
     assert "padding-top: 4.1rem !important;" in css
-    assert "min-height: 48px !important;" in css
-    assert 'button[role="tab"][aria-selected="true"] p' in css
+    assert '[data-testid="stTab"]' in css
+    assert '[role="tablist"]::after' in css
+    assert ".react-aria-SelectionIndicator" in css
+    assert "min-height: 52px !important;" in css
 
     fig = style_plotly_fig(go.Figure(), height=320)
     assert fig.layout.paper_bgcolor == "#FFFFFF"

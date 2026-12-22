@@ -167,68 +167,92 @@ div[data-testid="stMetricDelta"] {{
     font-variant-numeric: tabular-nums !important;
 }}
 
-/* Prominent framed card navigation tabs */
+/* Prominent framed card navigation tabs (supports Streamlit 1.68 React Aria stTab + legacy BaseWeb) */
+div[data-testid="stTabs"] [role="tablist"],
 div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
     display: flex !important;
     flex-wrap: wrap !important;
-    gap: 0.65rem !important;
+    gap: 0.7rem !important;
+    overflow: visible !important;
     border-bottom: none !important;
     background: transparent !important;
-    padding: 0.25rem 0 0.15rem 0 !important;
-    margin-bottom: 1.35rem !important;
+    padding: 0.3rem 0 0.2rem 0 !important;
+    margin-bottom: 0.35rem !important;
 }}
+div[data-testid="stTabs"] [role="tablist"]::after {{
+    display: none !important;
+    content: none !important;
+}}
+div[data-testid="stTabs"] .react-aria-SelectionIndicator,
 div[data-testid="stTabs"] [data-baseweb="tab-highlight"],
 div[data-testid="stTabs"] [data-baseweb="tab-border"] {{
     display: none !important;
 }}
-div[data-testid="stTabs"] button[role="tab"] {{
-    flex: 1 1 auto !important;
-    min-height: 48px !important;
-    padding: 0.72rem 1.25rem !important;
+div[data-testid="stTabs"] [data-testid="stTab"],
+div[data-testid="stTabs"] [role="tab"] {{
+    flex: 1 1 0% !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    height: auto !important;
+    min-height: 52px !important;
+    padding: 0.75rem 1.25rem !important;
     margin: 0 !important;
     background-color: var(--cs-surface) !important;
     border: 1.5px solid {PALETTE['border_strong']} !important;
     border-radius: 10px !important;
     color: #1F2937 !important;
     font-family: var(--cs-font-display) !important;
-    font-size: 0.98rem !important;
+    font-size: 1.0rem !important;
     font-weight: 600 !important;
-    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+    box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05) !important;
     transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease, box-shadow 160ms ease !important;
 }}
-div[data-testid="stTabs"] button[role="tab"] p {{
+div[data-testid="stTabs"] [data-testid="stTab"] p,
+div[data-testid="stTabs"] [role="tab"] p {{
     font-family: var(--cs-font-display) !important;
-    font-size: 0.98rem !important;
+    font-size: 1.0rem !important;
     font-weight: 600 !important;
     color: #1F2937 !important;
     margin: 0 !important;
     letter-spacing: -0.01em !important;
 }}
-div[data-testid="stTabs"] button[role="tab"]:hover {{
+div[data-testid="stTabs"] [data-testid="stTab"]:hover,
+div[data-testid="stTabs"] [data-testid="stTab"][data-hovered],
+div[data-testid="stTabs"] [role="tab"]:hover {{
     background-color: var(--cs-accent-soft) !important;
     border-color: var(--cs-accent) !important;
     color: var(--cs-accent) !important;
     transform: translateY(-1px) !important;
-    box-shadow: 0 4px 10px rgba(15, 118, 110, 0.09) !important;
+    box-shadow: 0 4px 10px rgba(15, 118, 110, 0.10) !important;
 }}
-div[data-testid="stTabs"] button[role="tab"]:hover p {{
+div[data-testid="stTabs"] [data-testid="stTab"]:hover p,
+div[data-testid="stTabs"] [data-testid="stTab"][data-hovered] p,
+div[data-testid="stTabs"] [role="tab"]:hover p {{
     color: var(--cs-accent) !important;
 }}
-div[data-testid="stTabs"] button[role="tab"]:active {{
+div[data-testid="stTabs"] [data-testid="stTab"]:active,
+div[data-testid="stTabs"] [role="tab"]:active {{
     transform: scale(0.985) !important;
 }}
-div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+div[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"],
+div[data-testid="stTabs"] [data-testid="stTab"][data-selected],
+div[data-testid="stTabs"] [role="tab"][aria-selected="true"] {{
     background-color: var(--cs-accent) !important;
     border-color: var(--cs-accent) !important;
     color: #FFFFFF !important;
-    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.20) !important;
+    box-shadow: 0 4px 14px rgba(15, 118, 110, 0.22) !important;
     transform: none !important;
 }}
-div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p {{
+div[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] p,
+div[data-testid="stTabs"] [data-testid="stTab"][data-selected] p,
+div[data-testid="stTabs"] [role="tab"][aria-selected="true"] p,
+div[data-testid="stTabs"] [data-testid="stTab"][data-selected] span {{
     color: #FFFFFF !important;
     font-weight: 700 !important;
 }}
-div[data-testid="stTabs"] button[role="tab"]:focus-visible {{
+div[data-testid="stTabs"] [data-testid="stTab"]:focus-visible,
+div[data-testid="stTabs"] [data-testid="stTab"][data-focus-visible] {{
     outline: none !important;
     box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.22) !important;
 }}
