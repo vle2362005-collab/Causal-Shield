@@ -86,15 +86,16 @@ html, body, .stApp {{
     -webkit-font-smoothing: antialiased;
 }}
 
-/* Match Streamlit top chrome header to canvas */
+/* Keep Streamlit fixed top chrome subtle without clipping page header */
 header[data-testid="stHeader"] {{
-    background-color: var(--cs-canvas) !important;
+    background-color: rgba(247, 248, 250, 0.88) !important;
+    backdrop-filter: blur(6px);
 }}
 
-/* Constrain desktop width & tighten vertical rhythm */
+/* Constrain desktop width & clear fixed Streamlit 3.75rem header cleanly */
 .stMainBlockContainer, .block-container {{
     max-width: 1380px !important;
-    padding-top: 1.15rem !important;
+    padding-top: 4.1rem !important;
     padding-bottom: 3rem !important;
     padding-left: 2rem !important;
     padding-right: 2rem !important;

@@ -45,6 +45,7 @@ def test_ui_theme_exports_tokens_css_plotly_styler_and_escapes_html():
     assert "tabular-nums" in css
     assert "#0F766E" in css
     assert "--cs-font-display" in css
+    assert "padding-top: 4.1rem !important;" in css
 
     fig = style_plotly_fig(go.Figure(), height=320)
     assert fig.layout.paper_bgcolor == "#FFFFFF"
