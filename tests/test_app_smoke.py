@@ -322,6 +322,40 @@ def test_streamlit_handles_stale_st_cache_data_missing_discovery_keys(
     assert any("99,999" in m.value for m in at2.sidebar.metric), "@st.cache_data must invalidate when manifest.json mtime changes on disk"
 
 
+def test_streamlit_renders_att_atc_breakdown_and_individual_potential_outcomes_inspector(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+
+    assert not at.exception
+    assert len(at.info) == 0
+    all_md = "\n".join(m.value for m in at.markdown)
+    assert "cs-effects-strip" in all_md
+    assert "ATT" in all_md and "ATC" in all_md
+    assert "cs-po-card" in all_md
+    assert "Kịch bản 1" in all_md and "Kịch bản 2" in all_md
+
+    # Switch to SME VND mode and confirm both ATE/ATT/ATC and Potential Outcomes Inspector render cleanly
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=60)
+    assert not at.exception
+    assert len(at.info) == 0
+    all_md_sme = "\n".join(m.value for m in at.markdown)
+    assert "cs-effects-strip" in all_md_sme
+    assert "cs-po-card" in all_md_sme
+
+
+
 
 
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-22T11:07:15.998179+00:00",
+  "generated_at": "2026-12-22T11:35:20.661134+00:00",
   "parquet_keys": [
     "forecast_preds",
     "shap_drivers",
@@ -18,11 +18,12 @@
     "dag_spec",
     "discovered_dag_spec",
     "diagnostics_summary",
+    "effects_summary",
     "dr_ope_summary",
     "hillstrom_metrics",
     "default_fairness_summary"
   ],
-  "total_size_mb": 0.3326,
+  "total_size_mb": 0.353,
   "dataset_stats": {
     "total_raw_records": 39609514,
     "n_households": 2500,

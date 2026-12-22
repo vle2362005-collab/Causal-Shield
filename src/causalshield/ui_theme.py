@@ -677,6 +677,232 @@ div[data-testid="stExpander"] {{
     color: var(--cs-secondary);
     line-height: 1.45;
 }}
+
+/* ATE / ATT / ATC Breakdown Strip (Tab 2) */
+.cs-effects-strip {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 10px;
+    padding: 0.95rem 1.05rem;
+    margin: 0.35rem 0 1.05rem 0;
+}}
+.cs-effects-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+}}
+@media (max-width: 900px) {{
+    .cs-effects-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-eff-card {{
+    background: {PALETTE['surface_subtle']};
+    border: 1px solid var(--cs-border);
+    border-top: 3px solid var(--cs-accent);
+    border-radius: 9px;
+    padding: 0.82rem 0.95rem;
+}}
+.cs-eff-card.tone-teal {{ border-top-color: var(--cs-accent); }}
+.cs-eff-card.tone-positive {{ border-top-color: var(--cs-positive); }}
+.cs-eff-card.tone-caution {{ border-top-color: var(--cs-caution); }}
+.cs-eff-card.tone-danger {{ border-top-color: var(--cs-danger); }}
+.cs-eff-card.tone-neutral {{ border-top-color: {PALETTE['neutral']}; }}
+.cs-eff-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.28rem;
+}}
+.cs-eff-label {{
+    font-size: 0.80rem;
+    font-weight: 600;
+    color: var(--cs-secondary);
+}}
+.cs-eff-tag {{
+    font-family: var(--cs-font-mono);
+    font-size: 0.70rem;
+    font-weight: 600;
+    padding: 0.10rem 0.42rem;
+    border-radius: 4px;
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    color: var(--cs-ink);
+    white-space: nowrap;
+}}
+.cs-eff-val {{
+    font-size: 1.42rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--cs-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}}
+.cs-eff-sub {{
+    font-size: 0.78rem;
+    color: var(--cs-secondary);
+    margin-top: 0.28rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}}
+.cs-eff-verdict {{
+    margin-top: 0.75rem;
+    padding-top: 0.62rem;
+    border-top: 1px dashed #E5E7EB;
+    font-size: 0.80rem;
+    color: var(--cs-ink);
+    line-height: 1.45;
+}}
+
+/* Individual Potential Outcomes Inspector Card (Tab 3: Scenario 1 vs Scenario 2 -> ITE ≈ CATE) */
+.cs-po-card {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 10px;
+    padding: 1.0rem 1.15rem;
+    margin: 0.45rem 0 1.05rem 0;
+}}
+.cs-po-header {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid #F1F5F9;
+}}
+.cs-po-title-wrap {{
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}}
+.cs-po-id {{
+    font-family: var(--cs-font-display);
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--cs-ink);
+}}
+.cs-po-seg-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.16rem 0.56rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: {PALETTE['surface_subtle']};
+    border: 1px solid var(--cs-border);
+    color: var(--cs-ink);
+}}
+.cs-po-action {{
+    display: inline-flex;
+    align-items: center;
+    padding: 0.24rem 0.70rem;
+    border-radius: 6px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    border: 1px solid var(--cs-border);
+}}
+.cs-po-action.tone-positive {{
+    background: {PALETTE['positive_soft']};
+    border-color: #BBF7D0;
+    color: var(--cs-positive);
+}}
+.cs-po-action.tone-caution {{
+    background: {PALETTE['caution_soft']};
+    border-color: #FDE68A;
+    color: var(--cs-caution);
+}}
+.cs-po-action.tone-danger {{
+    background: {PALETTE['danger_soft']};
+    border-color: #FECACA;
+    color: var(--cs-danger);
+}}
+.cs-po-action.tone-neutral {{
+    background: {PALETTE['neutral_soft']};
+    border-color: #CBD5E1;
+    color: {PALETTE['neutral']};
+}}
+.cs-po-chips {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    margin: 0.65rem 0 0.85rem 0;
+}}
+.cs-po-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    background: {PALETTE['surface_subtle']};
+    border: 1px solid var(--cs-border);
+    border-radius: 6px;
+    padding: 0.20rem 0.52rem;
+    font-size: 0.77rem;
+    color: var(--cs-secondary);
+    font-variant-numeric: tabular-nums;
+}}
+.cs-po-chip strong {{
+    color: var(--cs-ink);
+    font-weight: 600;
+}}
+.cs-po-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+}}
+@media (max-width: 900px) {{
+    .cs-po-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-po-box {{
+    background: {PALETTE['surface_subtle']};
+    border: 1px solid var(--cs-border);
+    border-radius: 9px;
+    padding: 0.82rem 0.95rem;
+}}
+.cs-po-box.is-s1 {{
+    border-top: 3px solid var(--cs-accent);
+}}
+.cs-po-box.is-s2 {{
+    border-top: 3px solid {PALETTE['neutral']};
+}}
+.cs-po-box.is-delta {{
+    background: var(--cs-accent-soft);
+    border-color: {PALETTE['accent_border']};
+    border-top: 3px solid var(--cs-accent);
+}}
+.cs-po-kicker {{
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--cs-secondary);
+    margin-bottom: 0.24rem;
+}}
+.cs-po-val {{
+    font-size: 1.38rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--cs-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}}
+.cs-po-sub {{
+    font-size: 0.77rem;
+    color: var(--cs-secondary);
+    margin-top: 0.26rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}}
+.cs-po-foot {{
+    margin-top: 0.72rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed #E5E7EB;
+    font-size: 0.76rem;
+    color: var(--cs-muted);
+    line-height: 1.45;
+}}
 </style>
 """
 
@@ -878,6 +1104,90 @@ def render_discovery_strip_html(cards: list[dict[str, str]], method_note: str) -
         '<div class="cs-disc-strip">'
         f'<div class="cs-disc-cards">{"".join(items)}</div>'
         f'<div class="cs-disc-note">{html.escape(method_note)}</div>'
+        "</div>"
+    )
+
+
+def render_effects_breakdown_html(cards: list[dict[str, str]], verdict: str) -> str:
+    """Render the 3-card Potential Outcomes effect breakdown strip (ATE / ATT / ATC) plus managerial verdict."""
+    blocks = []
+    for card in cards:
+        tone = html.escape(card.get("tone", "teal"))
+        tag = html.escape(card.get("tag", ""))
+        label = html.escape(card.get("label", ""))
+        val = html.escape(card.get("value", ""))
+        sub = html.escape(card.get("sub", ""))
+        tag_html = f'<span class="cs-eff-tag">{tag}</span>' if tag else ""
+        blocks.append(
+            f'<div class="cs-eff-card tone-{tone}">'
+            f'<div class="cs-eff-head"><span class="cs-eff-label">{label}</span>{tag_html}</div>'
+            f'<div class="cs-eff-val">{val}</div>'
+            f'<div class="cs-eff-sub">{sub}</div>'
+            "</div>"
+        )
+    return (
+        '<div class="cs-effects-strip">'
+        f'<div class="cs-effects-grid">{"".join(blocks)}</div>'
+        f'<div class="cs-eff-verdict"><strong>Kết luận kiểm toán chiến dịch:</strong> {html.escape(verdict)}</div>'
+        "</div>"
+    )
+
+
+def render_potential_outcomes_card_html(
+    customer_id: str,
+    segment: str,
+    profile_chips: list[tuple[str, str]],
+    y1_text: str,
+    y0_text: str,
+    cate_text: str,
+    ci_text: str,
+    net_profit_text: str,
+    action_label: str,
+    action_tone: str = "positive",
+) -> str:
+    """Render the side-by-side 2-scenario Individual Potential Outcomes Inspector card (Y(1) vs Y(0) -> CATE ≈ ITE)."""
+    seg_color = QUADRANT_COLORS.get(segment, PALETTE["neutral"])
+    safe_id = html.escape(customer_id)
+    safe_seg = html.escape(segment)
+    safe_action = html.escape(action_label)
+    safe_tone = html.escape(action_tone)
+
+    chips_html = "".join(
+        f'<span class="cs-po-chip">{html.escape(k)}: <strong>{html.escape(v)}</strong></span>'
+        for k, v in profile_chips
+    )
+
+    return (
+        '<div class="cs-po-card">'
+        '<div class="cs-po-header">'
+        '<div class="cs-po-title-wrap">'
+        f'<span class="cs-po-id">{safe_id}</span>'
+        f'<span class="cs-po-seg-pill"><span class="cs-quad-dot" style="background:{seg_color};"></span>{safe_seg}</span>'
+        "</div>"
+        f'<span class="cs-po-action tone-{safe_tone}">{safe_action}</span>'
+        "</div>"
+        f'<div class="cs-po-chips">{chips_html}</div>'
+        '<div class="cs-po-grid">'
+        '<div class="cs-po-box is-s1">'
+        '<div class="cs-po-kicker">Kịch bản 1 — Nếu GỬI voucher · Ŷ₁ = E[Y(1) | x]</div>'
+        f'<div class="cs-po-val">{html.escape(y1_text)}</div>'
+        '<div class="cs-po-sub">Doanh số dự kiến sau chiến dịch khi khách này nhận được mã khuyến mãi.</div>'
+        "</div>"
+        '<div class="cs-po-box is-s2">'
+        '<div class="cs-po-kicker">Kịch bản 2 — Giả định KHÔNG gửi · Ŷ₀ = E[Y(0) | x]</div>'
+        f'<div class="cs-po-val">{html.escape(y0_text)}</div>'
+        '<div class="cs-po-sub">Sức mua tự nhiên của chính khách này nếu doanh nghiệp không phát mã.</div>'
+        "</div>"
+        '<div class="cs-po-box is-delta">'
+        '<div class="cs-po-kicker">Chênh lệch nhân quả cá nhân · CATE(x) ≈ ITE = Ŷ₁ − Ŷ₀</div>'
+        f'<div class="cs-po-val">{html.escape(cate_text)}</div>'
+        f'<div class="cs-po-sub">Khoảng tin cậy 90%: <strong>{html.escape(ci_text)}</strong> · Lãi ròng dự kiến: <strong>{html.escape(net_profit_text)}</strong></div>'
+        "</div>"
+        "</div>"
+        '<div class="cs-po-foot">'
+        "Bài toán nền tảng của Suy luận Nhân quả: ngoài thực tế ta chỉ quan sát được 1 trong 2 kịch bản trên cùng một khách hàng; "
+        "CausalShield ước lượng CATE(x) = E[Y(1) − Y(0) | X = x] bằng CausalForestDML làm xấp xỉ không thiên lệch cho ITE."
+        "</div>"
         "</div>"
     )
 

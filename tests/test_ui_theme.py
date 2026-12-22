@@ -70,3 +70,37 @@ def test_ui_theme_exports_tokens_css_plotly_styler_and_escapes_html():
     assert "household_key" in legend
     assert "Persuadables" in render_quadrant_legend_html()
     assert "01" in render_sme_steps_html()
+
+    from causalshield.ui_theme import (
+        render_effects_breakdown_html,
+        render_potential_outcomes_card_html,
+    )
+
+    eff_html = render_effects_breakdown_html(
+        [
+            {"tag": "ATE", "label": "Toàn tệp", "value": "+$7.51", "sub": "Kỳ vọng chung", "tone": "teal"},
+            {"tag": "ATT · T=1", "label": "Đã gửi mã", "value": "+$4.90", "sub": "Dưới hòa vốn", "tone": "caution"},
+            {"tag": "ATC · T=0", "label": "Bị bỏ quên", "value": "+$11.47", "sub": "Gấp 2.34x ATT", "tone": "positive"},
+        ],
+        verdict="Nhóm T=0 có sức bật cao hơn.",
+    )
+    assert "cs-effects-strip" in eff_html
+    assert "ATC · T=0" in eff_html
+
+    po_html = render_potential_outcomes_card_html(
+        customer_id="KH_001<script>",
+        segment="Persuadables",
+        profile_chips=[("Chi nhánh", "CN_Quan1"), ("Đã nhận mã trước đó", "Chưa nhận (T=0)")],
+        y1_text="540,000 đ",
+        y0_text="180,000 đ",
+        cate_text="+360,000 đ",
+        ci_text="[+250,000 đ, +470,000 đ]",
+        net_profit_text="+86,000 đ",
+        action_label="Nên tặng Voucher",
+        action_tone="positive",
+    )
+    assert "cs-po-card" in po_html
+    assert "<script>" not in po_html
+    assert "Kịch bản 1" in po_html
+    assert "Kịch bản 2" in po_html
+

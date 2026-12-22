@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
 from causalshield.causal_core import run_causal_analysis
 
@@ -80,3 +81,35 @@ def test_causal_core_balances_heavy_tailed_skewed_confounders():
     assert segs[1] == "Persuadables"
     assert segs[2] == "Lost Causes"
     assert segs[3] == "Sleeping Dogs"
+
+
+def test_causal_core_computes_ate_att_atc_and_counterfactual_treated_spend(synthetic_confounded_hh_panel):
+    from causalshield.causal_core import compute_effects_summary
+
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    hh = res["household_cate"]
+    eff = res["effects_summary"]
+
+    assert "treated_spend_pred" in hh.columns
+    assert (hh["treated_spend_pred"] >= 0.0).all()
+    assert np.isfinite(eff["ate"])
+    assert np.isfinite(eff["att"])
+    assert np.isfinite(eff["atc"])
+    assert eff["n_treated_overlap"] + eff["n_control_overlap"] == eff["n_overlap"]
+    assert 0.0 <= eff["missed_persuadables_pct"] <= 100.0
+
+    # Verify safe None ratio when ATT <= 0 (edge case)
+    neg_att_df = pd.DataFrame(
+        {
+            "treated": [1, 1, 0, 0],
+            "in_overlap": [True, True, True, True],
+            "cate": [-5.0, -3.0, 25.0, 35.0],
+            "uplift_segment": ["Sleeping Dogs", "Sleeping Dogs", "Persuadables", "Persuadables"],
+        }
+    )
+    neg_eff = compute_effects_summary(neg_att_df, breakeven_lift=16.67)
+    assert neg_eff["att"] == -4.0
+    assert neg_eff["atc"] == 30.0
+    assert neg_eff["atc_to_att_ratio"] is None
+    assert neg_eff["missed_persuadables_pct"] == 100.0
+

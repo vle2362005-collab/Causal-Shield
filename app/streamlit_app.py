@@ -60,6 +60,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from causalshield.cache_builder import load_ui_cache
+from causalshield.causal_core import compute_effects_summary
 from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.fairness import run_fairness_audit
@@ -72,9 +73,11 @@ from causalshield.ui_theme import (
     STRATEGY_COLORS,
     get_custom_css,
     render_discovery_strip_html,
+    render_effects_breakdown_html,
     render_executive_strip_html,
     render_field_legend_grid_html,
     render_inline_term_chips_html,
+    render_potential_outcomes_card_html,
     render_quadrant_legend_html,
     render_section_header_html,
     render_sme_steps_html,
@@ -712,6 +715,12 @@ def main() -> None:
         disc_spec = sme_disc["discovered_dag_spec"]
         disc_roles = sme_disc["variable_roles"]
         ate_df = sme_bundle["causal"]["ate_comparison"]
+        sme_breakeven = float(st.session_state.get("sme_voucher_vnd", 40_000)) / max(
+            float(st.session_state.get("sme_margin_pct", 35)) / 100.0, 0.01
+        )
+        effects_sum = sme_bundle["causal"].get("effects_summary") or compute_effects_summary(
+            hh_cate, breakeven_lift=sme_breakeven
+        )
         bal_df = sme_bundle["causal"]["diagnostics"]["balance_table"]
         ref_df = sme_bundle["causal"]["refutations"]
         diag = sme_bundle["causal"]["diagnostics"]
@@ -735,6 +744,7 @@ def main() -> None:
             disc_spec = bench_disc["discovered_dag_spec"]
             disc_roles = bench_disc["variable_roles"]
         ate_df = data["ate_comparison"]
+        effects_sum = data.get("effects_summary") or compute_effects_summary(hh_cate, breakeven_lift=16.67)
         bal_df = data["balance_table"]
         ref_df = data["refutations"]
         diag = data["diagnostics_summary"]
@@ -1214,6 +1224,65 @@ def main() -> None:
             style_plotly_fig(fig_smd, height=390, margin_t=36)
             st.plotly_chart(fig_smd, width="stretch", config=PLOTLY_CONFIG)
 
+        st.markdown(
+            render_section_header_html(
+                "Phân rã 3 Hiệu ứng Nhân quả: ATE (Toàn tệp) · ATT (Đã gửi mã T=1) · ATC (Bị bỏ quên T=0)",
+                "Khung Kết quả Tiềm năng (Potential Outcomes) không chỉ hỏi 'vì sao' mà định lượng chiến dịch cũ đã sinh lời đến đâu và cơ hội nào đang bị bỏ sót ở nhóm chưa gửi.",
+            ),
+            unsafe_allow_html=True,
+        )
+        be_lift = float(effects_sum.get("breakeven_lift", 16.67))
+        ate_ov = float(effects_sum["ate"])
+        att_ov = float(effects_sum["att"])
+        atc_ov = float(effects_sum["atc"])
+        ratio_atc = effects_sum.get("atc_to_att_ratio")
+        missed_pct = float(effects_sum.get("missed_persuadables_pct", 0.0))
+        p_tr = int(effects_sum.get("persuadables_in_treated", 0))
+        p_ct = int(effects_sum.get("persuadables_in_control", 0))
+
+        att_tone = "danger" if att_ov < 0 else ("caution" if att_ov < be_lift else "positive")
+        att_status = "dưới ngưỡng hòa vốn" if att_ov < be_lift else "vượt ngưỡng hòa vốn"
+        atc_tone = "positive" if atc_ov > att_ov and atc_ov > 0 else "neutral"
+        ratio_txt = f"Cao gấp {ratio_atc:.2f}x ATT · " if ratio_atc is not None else ""
+
+        eff_cards = [
+            {
+                "tag": f"ATE · n={effects_sum['n_overlap']:,}",
+                "label": "Tác động Toàn tệp · E[Y(1)−Y(0)]",
+                "value": f"{_fmt_money(ate_ov, currency, signed=True)}/{unit_label}",
+                "sub": (
+                    f"Kỳ vọng nếu phát đại trà toàn miền chồng lấn "
+                    f"(95% CI: [{_fmt_money(float(effects_sum['ate_ci_lower']), currency, signed=True)}, "
+                    f"{_fmt_money(float(effects_sum['ate_ci_upper']), currency, signed=True)}])."
+                ),
+                "tone": "teal",
+            },
+            {
+                "tag": f"ATT · T=1 (n={effects_sum['n_treated_overlap']:,})",
+                "label": "Hậu kiểm Nhóm đã gửi mã · E[τ|T=1]",
+                "value": f"{_fmt_money(att_ov, currency, signed=True)}/{unit_label}",
+                "sub": (
+                    f"Chiến dịch cũ đang {att_status} {_fmt_money(be_lift, currency)}/{unit_label} "
+                    f"· chỉ chứa {p_tr:,} {unit_label} Persuadables."
+                ),
+                "tone": att_tone,
+            },
+            {
+                "tag": f"ATC · T=0 (n={effects_sum['n_control_overlap']:,})",
+                "label": "Cơ hội Nhóm bị bỏ quên · E[τ|T=0]",
+                "value": f"{_fmt_money(atc_ov, currency, signed=True)}/{unit_label}",
+                "sub": (
+                    f"{ratio_txt}chứa {p_ct:,}/{p_tr + p_ct:,} ({missed_pct:.1f}%) "
+                    f"{unit_label} Persuadables chưa từng được phát mã."
+                ),
+                "tone": atc_tone,
+            },
+        ]
+        st.markdown(
+            render_effects_breakdown_html(eff_cards, verdict=str(effects_sum["targeting_verdict"])),
+            unsafe_allow_html=True,
+        )
+
         col_c, col_d = st.columns(2)
         with col_c:
             st.markdown(
@@ -1457,6 +1526,120 @@ def main() -> None:
             style_plotly_fig(fig_seg, height=280, show_legend=False)
             st.plotly_chart(fig_seg, width="stretch", config=PLOTLY_CONFIG)
             st.markdown(render_quadrant_legend_html(), unsafe_allow_html=True)
+
+        st.markdown(
+            render_section_header_html(
+                "Bộ Mô phỏng 2 Kịch bản Giả định Cá nhân (Potential Outcomes: ITE ≈ CATE)",
+                "Chọn trực tiếp 1 khách hàng từ 4 nhóm hành vi để đối chiếu Kịch bản 1 (Có gửi voucher Ŷ₁) với Kịch bản 2 (Giả định KHÔNG gửi Ŷ₀) và quyết định lãi/lỗ ngay lập tức.",
+            ),
+            unsafe_allow_html=True,
+        )
+        po_cohort = opt["selected_households"].copy()
+        if po_cohort.empty:
+            st.caption("Không có khách hàng nào trong bộ lọc Chi nhánh × Ngành hàng hiện tại để mô phỏng 2 kịch bản.")
+        else:
+            if "treated_spend_pred" not in po_cohort.columns:
+                po_cohort["treated_spend_pred"] = (
+                    (po_cohort["baseline_spend_pred"].astype(float) + po_cohort["cate"].astype(float))
+                    .clip(lower=0.0)
+                    .round(4)
+                )
+            seg_order = ["Persuadables", "Sure Things", "Sleeping Dogs", "Lost Causes"]
+            seg_counts_map = po_cohort["uplift_segment"].value_counts().to_dict()
+            avail_segs = [s for s in seg_order if seg_counts_map.get(s, 0) > 0]
+            if not avail_segs:
+                avail_segs = sorted(po_cohort["uplift_segment"].astype(str).unique().tolist())
+
+            seg_labels_vi = {
+                "Persuadables": "Persuadables (Chỉ mua thêm nhờ mã)",
+                "Sure Things": "Sure Things (Khách VIP vốn tự mua)",
+                "Sleeping Dogs": "Sleeping Dogs (Phản tác dụng khi gửi)",
+                "Lost Causes": "Lost Causes (Không phản hồi mã)",
+            }
+            po_c1, po_c2 = st.columns([1.0, 1.4])
+            with po_c1:
+                sel_po_seg = st.selectbox(
+                    "1. Chọn nhóm hành vi mẫu để soi kịch bản:",
+                    avail_segs,
+                    key="po_segment_filter_sme" if is_sme_mode else "po_segment_filter_bench",
+                    format_func=lambda s: f"{seg_labels_vi.get(s, s)} ({int(seg_counts_map.get(s, 0))})",
+                )
+            seg_slice = po_cohort[po_cohort["uplift_segment"] == sel_po_seg].copy()
+            if sel_po_seg == "Persuadables":
+                seg_slice = seg_slice.sort_values("cate", ascending=False)
+            elif sel_po_seg == "Sure Things":
+                seg_slice = seg_slice.sort_values("baseline_spend_pred", ascending=False)
+            elif sel_po_seg == "Sleeping Dogs":
+                seg_slice = seg_slice.sort_values("cate", ascending=True)
+            else:
+                seg_slice = seg_slice.assign(_abs_cate=seg_slice["cate"].abs()).sort_values("_abs_cate", ascending=True)
+            seg_candidates = seg_slice.head(40).reset_index(drop=True)
+
+            def _fmt_po_customer(idx: int) -> str:
+                row_i = seg_candidates.iloc[idx]
+                cid = (
+                    str(row_i["customer_display_id"])
+                    if is_sme_mode and "customer_display_id" in row_i and pd.notna(row_i["customer_display_id"])
+                    else f"Hộ #{int(row_i['household_key'])}"
+                )
+                return (
+                    f"{cid} · Chi trước KM {_fmt_money(float(row_i['pre_monetary']), currency)} · "
+                    f"CATE {_fmt_money(float(row_i['cate']), currency, signed=True)}"
+                )
+
+            with po_c2:
+                sel_idx = st.selectbox(
+                    f"2. Chọn {unit_label} cụ thể trong nhóm {sel_po_seg}:",
+                    list(range(len(seg_candidates))),
+                    key="po_customer_select_sme" if is_sme_mode else "po_customer_select_bench",
+                    format_func=_fmt_po_customer,
+                )
+
+            row_sel = seg_candidates.iloc[int(sel_idx)]
+            cust_title = (
+                f"Khách hàng {row_sel['customer_display_id']}"
+                if is_sme_mode and "customer_display_id" in row_sel and pd.notna(row_sel["customer_display_id"])
+                else f"Hộ gia đình #{int(row_sel['household_key'])}"
+            )
+            y0_val = float(row_sel["baseline_spend_pred"])
+            y1_val = float(row_sel["treated_spend_pred"])
+            cate_val = float(row_sel["cate"])
+            cate_lo = float(row_sel.get("cate_lower", cate_val))
+            cate_hi = float(row_sel.get("cate_upper", cate_val))
+            net_profit_val = cate_val * margin_rate - campaign_cost
+            prev_status = "Đã nhận mã đợt trước (T=1)" if int(row_sel["treated"]) == 1 else "Chưa nhận đợt trước (T=0)"
+
+            if sel_po_seg == "Sleeping Dogs" or cate_val < 0:
+                act_label, act_tone = "Chặn gửi tin (Phản tác dụng)", "danger"
+            elif net_profit_val > 0:
+                act_label, act_tone = "Nên tặng Voucher (Lãi ròng dương)", "positive"
+            elif sel_po_seg == "Sure Things":
+                act_label, act_tone = "Không tốn mã (VIP vốn tự mua)", "caution"
+            else:
+                act_label, act_tone = "Không gửi mã (Chưa đạt hòa vốn)", "neutral"
+
+            profile_chips = [
+                ("Chi nhánh / Cụm", str(row_sel["primary_store_cluster"])),
+                ("Ngành hàng chính", str(row_sel["primary_department"])),
+                ("Chi tiêu trước KM", _fmt_money(float(row_sel["pre_monetary"]), currency)),
+                ("Mua gần nhất", f"{int(round(float(row_sel['pre_recency_days'])))} ngày trước"),
+                ("Đợt trước", prev_status),
+            ]
+            st.markdown(
+                render_potential_outcomes_card_html(
+                    customer_id=cust_title,
+                    segment=str(sel_po_seg),
+                    profile_chips=profile_chips,
+                    y1_text=_fmt_money(y1_val, currency),
+                    y0_text=_fmt_money(y0_val, currency),
+                    cate_text=_fmt_money(cate_val, currency, signed=True),
+                    ci_text=f"[{_fmt_money(cate_lo, currency, signed=True)}, {_fmt_money(cate_hi, currency, signed=True)}]",
+                    net_profit_text=_fmt_money(net_profit_val, currency, signed=True),
+                    action_label=act_label,
+                    action_tone=act_tone,
+                ),
+                unsafe_allow_html=True,
+            )
 
         st.dataframe(opt["comparison"], width="stretch", hide_index=True)
 

@@ -1,0 +1,20 @@
+{
+  "ate": 7.512,
+  "ate_ci_lower": 6.8686,
+  "ate_ci_upper": 8.1554,
+  "att": 4.8985,
+  "att_ci_lower": 4.0588,
+  "att_ci_upper": 5.7382,
+  "atc": 11.4681,
+  "atc_ci_lower": 10.5465,
+  "atc_ci_upper": 12.3896,
+  "n_overlap": 1649,
+  "n_treated_overlap": 993,
+  "n_control_overlap": 656,
+  "breakeven_lift": 16.6667,
+  "atc_to_att_ratio": 2.34,
+  "persuadables_in_treated": 206,
+  "persuadables_in_control": 478,
+  "missed_persuadables_pct": 69.9,
+  "targeting_verdict": "Chiến dịch cũ (T=1) đạt ATT dưới ngưỡng hòa vốn do phát nhiều cho VIP tự mua, trong khi nhóm bị bỏ quên (T=0) có sức bật ATC cao gấp 2.34 lần ATT và chứa 69.9% khách Persuadables."
+}

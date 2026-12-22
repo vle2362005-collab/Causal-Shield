@@ -340,6 +340,118 @@ def _cross_fitted_oof_dr_evaluation(
     }
 
 
+def compute_effects_summary(
+    hh_cate: pd.DataFrame,
+    breakeven_lift: float = 16.67,
+) -> dict[str, Any]:
+    """Decompose overlap CATE into ATE (all), ATT (treated T=1), and ATC (control T=0) with missed Persuadables."""
+    if hh_cate is None or hh_cate.empty:
+        return {
+            "ate": 0.0,
+            "ate_ci_lower": 0.0,
+            "ate_ci_upper": 0.0,
+            "att": 0.0,
+            "att_ci_lower": 0.0,
+            "att_ci_upper": 0.0,
+            "atc": 0.0,
+            "atc_ci_lower": 0.0,
+            "atc_ci_upper": 0.0,
+            "n_overlap": 0,
+            "n_treated_overlap": 0,
+            "n_control_overlap": 0,
+            "breakeven_lift": round(float(breakeven_lift), 4),
+            "atc_to_att_ratio": None,
+            "persuadables_in_treated": 0,
+            "persuadables_in_control": 0,
+            "missed_persuadables_pct": 0.0,
+            "targeting_verdict": "Chưa đủ dữ liệu để phân rã hiệu ứng ATE / ATT / ATC.",
+        }
+
+    def _mean_ci(vals: np.ndarray) -> tuple[float, float, float]:
+        n = len(vals)
+        if n == 0:
+            return 0.0, 0.0, 0.0
+        mean_val = float(np.mean(vals))
+        se_val = float(np.std(vals, ddof=1) / np.sqrt(n)) if n > 1 else 0.0
+        return (
+            round(mean_val, 4),
+            round(mean_val - 1.96 * se_val, 4),
+            round(mean_val + 1.96 * se_val, 4),
+        )
+
+    if "in_overlap" in hh_cate.columns:
+        ov = hh_cate[hh_cate["in_overlap"].astype(bool)]
+        if ov.empty:
+            ov = hh_cate
+    else:
+        ov = hh_cate
+
+    cate_ov = ov["cate"].to_numpy(dtype=float)
+    t_ov = ov["treated"].to_numpy(dtype=int)
+
+    ate, ate_lo, ate_hi = _mean_ci(cate_ov)
+    att, att_lo, att_hi = _mean_ci(cate_ov[t_ov == 1])
+    atc, atc_lo, atc_hi = _mean_ci(cate_ov[t_ov == 0])
+
+    n_overlap = int(len(ov))
+    n_treated_overlap = int(np.sum(t_ov == 1))
+    n_control_overlap = int(np.sum(t_ov == 0))
+    atc_to_att_ratio = round(float(atc / att), 2) if att > 1e-6 else None
+
+    if "uplift_segment" in hh_cate.columns:
+        is_pers = (hh_cate["uplift_segment"].astype(str) == "Persuadables").to_numpy(dtype=bool)
+    else:
+        is_pers = np.zeros(len(hh_cate), dtype=bool)
+    t_all = hh_cate["treated"].to_numpy(dtype=int)
+    p_tr = int(np.sum(is_pers & (t_all == 1)))
+    p_ct = int(np.sum(is_pers & (t_all == 0)))
+    missed_pct = round(100.0 * p_ct / (p_tr + p_ct), 1) if (p_tr + p_ct) > 0 else 0.0
+
+    if att < breakeven_lift and atc > att:
+        if atc_to_att_ratio is not None:
+            verdict = (
+                f"Chiến dịch cũ (T=1) đạt ATT dưới ngưỡng hòa vốn do phát nhiều cho VIP tự mua, "
+                f"trong khi nhóm bị bỏ quên (T=0) có sức bật ATC cao gấp {atc_to_att_ratio:.2f} lần ATT "
+                f"và chứa {missed_pct:.1f}% khách Persuadables."
+            )
+        else:
+            verdict = (
+                f"Chiến dịch cũ (T=1) có ATT âm/không sinh lời dưới ngưỡng hòa vốn, "
+                f"trong khi nhóm chưa gửi (T=0) có ATC vượt trội và chứa {missed_pct:.1f}% khách Persuadables bị bỏ lỡ."
+            )
+    elif atc > att:
+        verdict = (
+            f"Nhóm chưa gửi mã (T=0) có hiệu ứng kỳ vọng ATC cao hơn nhóm đã gửi (T=1) "
+            f"và nắm giữ {missed_pct:.1f}% tổng số khách Persuadables — dư địa mở rộng ngân sách rất lớn."
+        )
+    else:
+        verdict = (
+            "Chiến dịch cũ (T=1) đang tiếp cận nhóm phản hồi tốt hơn đối chứng (ATT ≥ ATC); "
+            "tiếp tục loại bỏ Sure Things và Sleeping Dogs ở Tab 3 để tối đa hóa lãi ròng."
+        )
+
+    return {
+        "ate": ate,
+        "ate_ci_lower": ate_lo,
+        "ate_ci_upper": ate_hi,
+        "att": att,
+        "att_ci_lower": att_lo,
+        "att_ci_upper": att_hi,
+        "atc": atc,
+        "atc_ci_lower": atc_lo,
+        "atc_ci_upper": atc_hi,
+        "n_overlap": n_overlap,
+        "n_treated_overlap": n_treated_overlap,
+        "n_control_overlap": n_control_overlap,
+        "breakeven_lift": round(float(breakeven_lift), 4),
+        "atc_to_att_ratio": atc_to_att_ratio,
+        "persuadables_in_treated": p_tr,
+        "persuadables_in_control": p_ct,
+        "missed_persuadables_pct": missed_pct,
+        "targeting_verdict": verdict,
+    }
+
+
 def run_causal_analysis(
     hh_df: pd.DataFrame,
     propensity_bounds: tuple[float, float] = (0.05, 0.95),
@@ -539,12 +651,14 @@ def run_causal_analysis(
     hh_cate["cate_lower"] = np.round(cate_lo_all, 4)
     hh_cate["cate_upper"] = np.round(cate_hi_all, 4)
     hh_cate["baseline_spend_pred"] = np.round(mu0_all, 4)
+    hh_cate["treated_spend_pred"] = np.round(np.clip(mu0_all + cate_all, 0.0, None), 4)
     hh_cate["uplift_segment"] = _segment_quadrants(
         cate_all,
         mu0_all,
         float(np.std(Y_all)),
         breakeven_lift=breakeven_lift,
     )
+    effects_summary = compute_effects_summary(hh_cate, breakeven_lift=breakeven_lift)
 
     diagnostics = {
         "n_total": int(len(df)),
@@ -567,6 +681,7 @@ def run_causal_analysis(
         "discovery": discovery,
         "diagnostics": diagnostics,
         "ate_comparison": ate_comparison,
+        "effects_summary": effects_summary,
         "household_cate": hh_cate,
         "refutations": refutations,
         "dr_ope_summary": dr_ope_summary,

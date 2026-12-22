@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 import pandas as pd
 
-from causalshield.causal_core import run_causal_analysis
+from causalshield.causal_core import compute_effects_summary, run_causal_analysis
 from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.data_check import ensure_hillstrom_csv
@@ -38,6 +38,7 @@ JSON_KEYS: tuple[str, ...] = (
     "dag_spec",
     "discovered_dag_spec",
     "diagnostics_summary",
+    "effects_summary",
     "dr_ope_summary",
     "hillstrom_metrics",
     "default_fairness_summary",
@@ -100,11 +101,23 @@ def load_ui_cache(cache_dir: Path) -> dict[str, Any]:
     for key in manifest.get("json_keys", JSON_KEYS):
         result[key] = json.loads((cache_dir / f"{key}.json").read_text(encoding="utf-8"))
 
-    # Backward-compatible fallback for older cache folders created before Causal Discovery was added
+    # Backward-compatible fallback for older cache folders created before Causal Discovery / Effects Summary were added
     if "discovered_dag_spec" not in result or "discovery_roles" not in result:
         disc = discover_temporal_dag(result["household_cate"])
         result["discovered_dag_spec"] = disc["discovered_dag_spec"]
         result["discovery_roles"] = disc["variable_roles"]
+
+    if "treated_spend_pred" not in result["household_cate"].columns:
+        hh_tmp = result["household_cate"].copy()
+        hh_tmp["treated_spend_pred"] = (
+            (hh_tmp["baseline_spend_pred"].astype(float) + hh_tmp["cate"].astype(float))
+            .clip(lower=0.0)
+            .round(4)
+        )
+        result["household_cate"] = hh_tmp
+
+    if "effects_summary" not in result:
+        result["effects_summary"] = compute_effects_summary(result["household_cate"])
 
     return result
 
@@ -142,9 +155,11 @@ def run_full_pipeline(
     )
 
     # Layer 3A: Causal Inference Core (DoWhy + EconML + Refutations + DR-OPE)
+    breakeven_lift = float(default_campaign_cost / max(default_margin_rate, 0.01))
     causal_res = run_causal_analysis(
         hh_df,
         propensity_bounds=propensity_bounds,
+        breakeven_lift=breakeven_lift,
         random_state=random_state,
     )
 
@@ -184,6 +199,7 @@ def run_full_pipeline(
         "discovered_dag_spec": causal_res["discovery"]["discovered_dag_spec"],
         "discovery_roles": causal_res["discovery"]["variable_roles"],
         "diagnostics_summary": diagnostics_summary,
+        "effects_summary": causal_res["effects_summary"],
         "balance_table": causal_res["diagnostics"]["balance_table"],
         "ate_comparison": causal_res["ate_comparison"],
         "household_cate": hh_cate,
