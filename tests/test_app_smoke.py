@@ -207,4 +207,40 @@ def test_streamlit_tab5_syncs_sme_data_across_all_tabs_with_sidebar_source_toggl
     assert at.session_state["active_data_source"] == "benchmark"
 
 
+def test_streamlit_minimalist_light_redesign_has_zero_info_boxes_and_executive_strip(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+
+    assert not at.exception
+    assert len(at.info) == 0, "All blue st.info callout boxes must be removed in favor of inline annotations"
+    assert len(at.tabs) == 5
+    for tab in at.tabs:
+        assert "1️⃣" not in tab.label
+        assert "🏢" not in tab.label
+
+    all_md = "\n".join(m.value for m in at.markdown)
+    assert "cs-exec-strip" in all_md
+
+    # Switch to SME mode and confirm zero st.info boxes and VND executive strip
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=60)
+    assert not at.exception
+    assert len(at.info) == 0
+    all_md_sme = "\n".join(m.value for m in at.markdown)
+    assert "cs-exec-strip" in all_md_sme
+    assert "đ" in all_md_sme
+
+
+
 

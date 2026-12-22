@@ -1,0 +1,742 @@
+"""Clean Light Editorial Design System for CausalShield (Stripe / Notion Analytics aesthetic)."""
+
+from __future__ import annotations
+
+import html
+from typing import Any
+import plotly.graph_objects as go
+
+
+PALETTE: dict[str, str] = {
+    "canvas": "#F7F8FA",
+    "surface": "#FFFFFF",
+    "surface_subtle": "#F9FAFB",
+    "border": "#E5E7EB",
+    "border_strong": "#D1D5DB",
+    "ink": "#111827",
+    "ink_secondary": "#4B5563",
+    "ink_muted": "#6B7280",
+    "accent": "#0F766E",
+    "accent_hover": "#115E59",
+    "accent_soft": "#F0FDFA",
+    "accent_border": "#99F6E4",
+    "positive": "#15803D",
+    "positive_soft": "#F0FDF4",
+    "danger": "#B91C1C",
+    "danger_soft": "#FEF2F2",
+    "caution": "#B45309",
+    "caution_soft": "#FFFBEB",
+    "neutral": "#64748B",
+    "neutral_soft": "#F1F5F9",
+    "grid": "#F1F5F9",
+}
+
+PLOTLY_CONFIG: dict[str, Any] = {
+    "displayModeBar": False,
+    "responsive": True,
+}
+
+STRATEGY_COLORS: dict[str, str] = {
+    "CausalShield": PALETTE["accent"],
+    "CausalShield (DML)": PALETTE["accent"],
+    "RFM": PALETTE["caution"],
+    "RFM Targeting": PALETTE["caution"],
+    "Predictive": "#475569",
+    "Predictive Targeting": "#475569",
+    "Random": "#94A3B8",
+    "Random Targeting": "#94A3B8",
+}
+
+QUADRANT_COLORS: dict[str, str] = {
+    "Persuadables": PALETTE["positive"],
+    "Sure Things": PALETTE["caution"],
+    "Lost Causes": "#94A3B8",
+    "Sleeping Dogs": PALETTE["danger"],
+}
+
+
+def get_custom_css() -> str:
+    """Return scoped Clean Light Editorial CSS for Streamlit."""
+    return f"""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {{
+    --cs-canvas: {PALETTE['canvas']};
+    --cs-surface: {PALETTE['surface']};
+    --cs-border: {PALETTE['border']};
+    --cs-ink: {PALETTE['ink']};
+    --cs-secondary: {PALETTE['ink_secondary']};
+    --cs-muted: {PALETTE['ink_muted']};
+    --cs-accent: {PALETTE['accent']};
+    --cs-accent-hover: {PALETTE['accent_hover']};
+    --cs-accent-soft: {PALETTE['accent_soft']};
+    --cs-positive: {PALETTE['positive']};
+    --cs-danger: {PALETTE['danger']};
+    --cs-caution: {PALETTE['caution']};
+    --cs-font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --cs-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}}
+
+html, body, .stApp {{
+    background-color: var(--cs-canvas) !important;
+    color: var(--cs-ink) !important;
+    font-family: var(--cs-font-sans) !important;
+    -webkit-font-smoothing: antialiased;
+}}
+
+/* Match Streamlit top chrome header to canvas */
+header[data-testid="stHeader"] {{
+    background-color: var(--cs-canvas) !important;
+}}
+
+/* Constrain desktop width & tighten vertical rhythm */
+.stMainBlockContainer, .block-container {{
+    max-width: 1380px !important;
+    padding-top: 1.15rem !important;
+    padding-bottom: 3rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+}}
+
+/* Sidebar surface */
+section[data-testid="stSidebar"] {{
+    background-color: var(--cs-surface) !important;
+    border-right: 1px solid var(--cs-border) !important;
+}}
+section[data-testid="stSidebar"] .block-container {{
+    padding-top: 1.25rem !important;
+    padding-left: 1.15rem !important;
+    padding-right: 1.15rem !important;
+}}
+section[data-testid="stSidebar"] div[data-testid="stMetric"] {{
+    padding: 0.65rem 0.85rem !important;
+    background-color: {PALETTE['surface_subtle']} !important;
+}}
+section[data-testid="stSidebar"] div[data-testid="stMetricValue"] {{
+    font-size: 1.18rem !important;
+}}
+
+/* Typography */
+h1, h2, h3, h4, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {{
+    font-family: var(--cs-font-sans) !important;
+    color: var(--cs-ink) !important;
+    letter-spacing: -0.02em !important;
+}}
+p, li, label, span, div {{
+    font-family: var(--cs-font-sans);
+}}
+code {{
+    font-family: var(--cs-font-mono) !important;
+    font-size: 0.82em !important;
+    background: #F3F4F6 !important;
+    color: #1F2937 !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 4px !important;
+    padding: 0.08rem 0.34rem !important;
+}}
+
+/* Clean KPI Metric Cards with tabular figures */
+div[data-testid="stMetric"] {{
+    background-color: var(--cs-surface) !important;
+    border: 1px solid var(--cs-border) !important;
+    border-radius: 10px !important;
+    padding: 0.9rem 1.05rem !important;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03) !important;
+    transition: border-color 180ms ease !important;
+}}
+div[data-testid="stMetric"]:hover {{
+    border-color: #CBD5E1 !important;
+}}
+div[data-testid="stMetricLabel"] {{
+    font-size: 0.80rem !important;
+    font-weight: 500 !important;
+    color: var(--cs-secondary) !important;
+}}
+div[data-testid="stMetricValue"] {{
+    font-size: 1.42rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em !important;
+    color: var(--cs-ink) !important;
+    font-variant-numeric: tabular-nums !important;
+}}
+div[data-testid="stMetricDelta"] {{
+    font-size: 0.78rem !important;
+    font-variant-numeric: tabular-nums !important;
+}}
+
+/* Refined horizontal tabs */
+div[data-testid="stTabs"] button[role="tab"] {{
+    font-family: var(--cs-font-sans) !important;
+    font-size: 0.90rem !important;
+    font-weight: 500 !important;
+    color: var(--cs-muted) !important;
+    padding: 0.65rem 0.25rem !important;
+    margin-right: 1.25rem !important;
+    border-bottom: 2px solid transparent !important;
+    transition: color 160ms ease, border-color 160ms ease !important;
+}}
+div[data-testid="stTabs"] button[role="tab"]:hover {{
+    color: var(--cs-ink) !important;
+}}
+div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+    color: var(--cs-accent) !important;
+    font-weight: 600 !important;
+    border-bottom-color: var(--cs-accent) !important;
+}}
+div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
+    border-bottom: 1px solid var(--cs-border) !important;
+    gap: 0.2rem !important;
+    margin-bottom: 1.15rem !important;
+}}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
+    background-color: var(--cs-accent) !important;
+    height: 2px !important;
+}}
+
+/* Tactile minimalist buttons */
+.stButton > button, .stDownloadButton > button {{
+    border-radius: 7px !important;
+    font-weight: 500 !important;
+    font-size: 0.86rem !important;
+    padding: 0.48rem 0.95rem !important;
+    border: 1px solid {PALETTE['border_strong']} !important;
+    background-color: var(--cs-surface) !important;
+    color: var(--cs-ink) !important;
+    box-shadow: none !important;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease !important;
+}}
+.stButton > button:hover, .stDownloadButton > button:hover {{
+    background-color: {PALETTE['surface_subtle']} !important;
+    border-color: #9CA3AF !important;
+    color: var(--cs-ink) !important;
+}}
+.stButton > button:active, .stDownloadButton > button:active {{
+    transform: scale(0.985) !important;
+}}
+.stButton > button[kind="primary"],
+.stButton > button[data-testid="stBaseButton-primary"],
+div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] {{
+    background-color: var(--cs-accent) !important;
+    border-color: var(--cs-accent) !important;
+    color: #FFFFFF !important;
+}}
+.stButton > button[kind="primary"]:hover,
+.stButton > button[data-testid="stBaseButton-primary"]:hover,
+div[data-testid="stButton"] button[data-testid="stBaseButton-primary"]:hover {{
+    background-color: var(--cs-accent-hover) !important;
+    border-color: var(--cs-accent-hover) !important;
+    color: #FFFFFF !important;
+}}
+.stButton > button[kind="primary"] p,
+.stButton > button[data-testid="stBaseButton-primary"] p {{
+    color: #FFFFFF !important;
+}}
+.stButton > button:focus-visible, .stDownloadButton > button:focus-visible {{
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18) !important;
+}}
+
+/* Chart & Table framing */
+div[data-testid="stPlotlyChart"] {{
+    background-color: var(--cs-surface) !important;
+    border: 1px solid var(--cs-border) !important;
+    border-radius: 10px !important;
+    padding: 0.5rem 0.65rem 0.3rem 0.65rem !important;
+}}
+div[data-testid="stDataFrame"] {{
+    border: 1px solid var(--cs-border) !important;
+    border-radius: 9px !important;
+    overflow: hidden !important;
+    background-color: var(--cs-surface) !important;
+}}
+div[data-testid="stExpander"] {{
+    background-color: var(--cs-surface) !important;
+    border: 1px solid var(--cs-border) !important;
+    border-radius: 9px !important;
+}}
+
+/* Custom Top Header */
+.cs-header {{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--cs-border);
+}}
+.cs-brand-title {{
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--cs-ink);
+    line-height: 1.2;
+    margin: 0;
+}}
+.cs-brand-sub {{
+    font-size: 0.88rem;
+    color: var(--cs-secondary);
+    margin: 0.25rem 0 0 0;
+    max-width: 68ch;
+    line-height: 1.45;
+}}
+.cs-source-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.34rem 0.78rem;
+    border-radius: 999px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    border: 1px solid var(--cs-border);
+    background: var(--cs-surface);
+    color: var(--cs-secondary);
+    white-space: nowrap;
+}}
+.cs-source-pill.is-sme {{
+    background: var(--cs-accent-soft);
+    border-color: {PALETTE['accent_border']};
+    color: var(--cs-accent);
+}}
+.cs-source-dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cs-muted);
+    display: inline-block;
+}}
+.cs-source-pill.is-sme .cs-source-dot {{
+    background: var(--cs-accent);
+}}
+
+/* Executive 3-card Summary Strip */
+.cs-exec-strip {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.15rem;
+}}
+@media (max-width: 900px) {{
+    .cs-exec-strip {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-exec-card {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-top: 3px solid var(--cs-accent);
+    border-radius: 10px;
+    padding: 0.95rem 1.1rem;
+}}
+.cs-exec-card.tone-danger {{ border-top-color: var(--cs-danger); }}
+.cs-exec-card.tone-positive {{ border-top-color: var(--cs-positive); }}
+.cs-exec-card.tone-teal {{ border-top-color: var(--cs-accent); }}
+.cs-exec-card.tone-neutral {{ border-top-color: {PALETTE['neutral']}; }}
+
+.cs-exec-label {{
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--cs-muted);
+    margin-bottom: 0.3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}}
+.cs-exec-tag {{
+    font-family: var(--cs-font-mono);
+    font-size: 0.70rem;
+    font-weight: 500;
+    padding: 0.1rem 0.42rem;
+    border-radius: 4px;
+    background: #F3F4F6;
+    color: var(--cs-secondary);
+}}
+.cs-exec-value {{
+    font-size: 1.52rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--cs-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}}
+.cs-exec-sub {{
+    font-size: 0.80rem;
+    color: var(--cs-secondary);
+    margin-top: 0.32rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}}
+
+/* Section Header with direct inline explanation */
+.cs-sec-head {{
+    margin: 0.25rem 0 0.75rem 0;
+}}
+.cs-sec-title {{
+    font-size: 1.04rem;
+    font-weight: 600;
+    color: var(--cs-ink);
+    letter-spacing: -0.015em;
+    margin: 0;
+}}
+.cs-sec-note {{
+    font-size: 0.83rem;
+    color: var(--cs-secondary);
+    margin: 0.18rem 0 0 0;
+    line-height: 1.45;
+}}
+
+/* Compact Inline Variable Legend Grid (replaces blue info box) */
+.cs-field-box {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 10px;
+    padding: 0.85rem 1.05rem;
+    margin: 0.4rem 0 0.85rem 0;
+}}
+.cs-field-box-title {{
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--cs-ink);
+    margin-bottom: 0.55rem;
+}}
+.cs-field-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.42rem 1.25rem;
+}}
+@media (max-width: 900px) {{
+    .cs-field-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-field-item {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.28rem 0;
+    border-bottom: 1px dashed #F1F5F9;
+    font-size: 0.81rem;
+}}
+.cs-field-item:last-child {{
+    border-bottom: none;
+}}
+.cs-field-desc {{
+    color: var(--cs-secondary);
+    line-height: 1.35;
+}}
+.cs-field-code {{
+    font-family: var(--cs-font-mono);
+    font-size: 0.74rem;
+    color: var(--cs-accent);
+    background: var(--cs-accent-soft);
+    border: 1px solid {PALETTE['accent_border']};
+    border-radius: 4px;
+    padding: 0.08rem 0.38rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}}
+
+/* Inline term chips strip (Hillstrom variables directly beside title) */
+.cs-chip-row {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0.35rem 0 0.85rem 0;
+}}
+.cs-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 6px;
+    padding: 0.24rem 0.58rem;
+    font-size: 0.79rem;
+    color: var(--cs-secondary);
+}}
+.cs-chip code {{
+    border: none !important;
+    background: #F3F4F6 !important;
+    color: var(--cs-accent) !important;
+    font-size: 0.74rem !important;
+    padding: 0.04rem 0.30rem !important;
+}}
+
+/* 4-Quadrant inline legend below Bar Chart */
+.cs-quad-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.55rem;
+}}
+.cs-quad-item {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 8px;
+    padding: 0.52rem 0.72rem;
+    font-size: 0.79rem;
+    line-height: 1.35;
+}}
+.cs-quad-head {{
+    display: flex;
+    align-items: center;
+    gap: 0.42rem;
+    font-weight: 600;
+    color: var(--cs-ink);
+    margin-bottom: 0.15rem;
+}}
+.cs-quad-dot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}}
+.cs-quad-desc {{
+    color: var(--cs-secondary);
+}}
+
+/* 3-Step Horizontal Flow Strip (Tab 5 SME) */
+.cs-steps-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.4rem 0 1.05rem 0;
+}}
+@media (max-width: 900px) {{
+    .cs-steps-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-step-card {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+}}
+.cs-step-num {{
+    font-family: var(--cs-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--cs-accent);
+    background: var(--cs-accent-soft);
+    border: 1px solid {PALETTE['accent_border']};
+    border-radius: 4px;
+    padding: 0.08rem 0.36rem;
+    display: inline-block;
+    margin-bottom: 0.4rem;
+}}
+.cs-step-title {{
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--cs-ink);
+    margin-bottom: 0.22rem;
+}}
+.cs-step-desc {{
+    font-size: 0.79rem;
+    color: var(--cs-secondary);
+    line-height: 1.45;
+}}
+
+/* Sidebar brand label */
+.cs-sb-kicker {{
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cs-muted);
+    margin: 0 0 0.35rem 0;
+}}
+.cs-sb-divider {{
+    height: 1px;
+    background: var(--cs-border);
+    margin: 0.9rem 0;
+}}
+</style>
+"""
+
+
+def style_plotly_fig(
+    fig: go.Figure,
+    height: int | None = None,
+    show_legend: bool = True,
+    margin_t: int | None = None,
+    margin_b: int = 24,
+) -> go.Figure:
+    """Apply consistent Clean Light Editorial styling to any Plotly figure without title/legend overlap."""
+    has_title = bool(getattr(fig.layout.title, "text", None))
+    if margin_t is None:
+        if has_title and show_legend:
+            eff_margin_t = 72
+        elif has_title or show_legend:
+            eff_margin_t = 48
+        else:
+            eff_margin_t = 24
+    else:
+        eff_margin_t = margin_t
+
+    layout_kwargs: dict[str, Any] = {
+        "paper_bgcolor": PALETTE["surface"],
+        "plot_bgcolor": PALETTE["surface"],
+        "font": dict(
+            family="Be Vietnam Pro, -apple-system, BlinkMacSystemFont, sans-serif",
+            size=12,
+            color=PALETTE["ink"],
+        ),
+        "title": dict(
+            font=dict(size=13.5, color=PALETTE["ink"]),
+            x=0.0,
+            xanchor="left",
+            y=0.97,
+            yanchor="top",
+        ),
+        "hoverlabel": dict(
+            bgcolor=PALETTE["surface"],
+            bordercolor=PALETTE["border_strong"],
+            font=dict(size=12, color=PALETTE["ink"]),
+        ),
+        "showlegend": show_legend,
+        "legend": dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0.0,
+            bgcolor="rgba(255,255,255,0)",
+            font=dict(size=11, color=PALETTE["ink_secondary"]),
+            title=dict(text=""),
+        ),
+        "margin": dict(l=16, r=16, t=eff_margin_t, b=margin_b),
+    }
+    if height is not None:
+        layout_kwargs["height"] = height
+    fig.update_layout(**layout_kwargs)
+    fig.update_xaxes(
+        showgrid=False,
+        linecolor=PALETTE["border"],
+        tickfont=dict(size=11, color=PALETTE["ink_muted"]),
+        title_font=dict(size=11.5, color=PALETTE["ink_secondary"]),
+        zeroline=False,
+    )
+    fig.update_yaxes(
+        showgrid=True,
+        gridcolor=PALETTE["grid"],
+        linecolor=PALETTE["border"],
+        tickfont=dict(size=11, color=PALETTE["ink_muted"]),
+        title_font=dict(size=11.5, color=PALETTE["ink_secondary"]),
+        zeroline=False,
+    )
+    return fig
+
+
+def render_top_header_html(is_sme_mode: bool, source_badge: str) -> str:
+    """Render minimalist top bar with brand name, 1-line subtitle, and active data source pill."""
+    safe_badge = html.escape(source_badge)
+    cls = "cs-source-pill is-sme" if is_sme_mode else "cs-source-pill"
+    return (
+        '<div class="cs-header">'
+        "<div>"
+        '<div class="cs-brand-title">CausalShield</div>'
+        '<p class="cs-brand-sub">Trí tuệ nhân quả giúp doanh nghiệp SME tối ưu ngân sách khuyến mãi và cảnh báo sớm sụt giảm doanh số có kiểm chứng trên dữ liệu POS sẵn có.</p>'
+        "</div>"
+        f'<div class="{cls}"><span class="cs-source-dot"></span>{safe_badge}</div>'
+        "</div>"
+    )
+
+
+def render_executive_strip_html(cards: list[dict[str, str]]) -> str:
+    """Render the 3-card Executive Decision Strip at the top of the workspace."""
+    parts = ['<div class="cs-exec-strip">']
+    for card in cards:
+        tone = html.escape(card.get("tone", "teal"))
+        label = html.escape(card.get("label", ""))
+        tag = html.escape(card.get("tag", ""))
+        value = html.escape(card.get("value", ""))
+        sub = html.escape(card.get("sub", ""))
+        tag_html = f'<span class="cs-exec-tag">{tag}</span>' if tag else ""
+        parts.append(
+            f'<div class="cs-exec-card tone-{tone}">'
+            f'<div class="cs-exec-label"><span>{label}</span>{tag_html}</div>'
+            f'<div class="cs-exec-value">{value}</div>'
+            f'<div class="cs-exec-sub">{sub}</div>'
+            "</div>"
+        )
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def render_section_header_html(title: str, inline_note: str) -> str:
+    """Render a crisp section title with concise 1-line annotation right underneath."""
+    safe_title = html.escape(title)
+    safe_note = html.escape(inline_note)
+    return (
+        '<div class="cs-sec-head">'
+        f'<div class="cs-sec-title">{safe_title}</div>'
+        f'<p class="cs-sec-note">{safe_note}</p>'
+        "</div>"
+    )
+
+
+def render_field_legend_grid_html(items: list[tuple[str, str]], title: str | None = None) -> str:
+    """Render a compact 2-column white card placing plain Vietnamese labels directly next to column codes."""
+    title_html = f'<div class="cs-field-box-title">{html.escape(title)}</div>' if title else ""
+    rows = []
+    for desc, code in items:
+        rows.append(
+            '<div class="cs-field-item">'
+            f'<span class="cs-field-desc">{html.escape(desc)}</span>'
+            f'<span class="cs-field-code">{html.escape(code)}</span>'
+            "</div>"
+        )
+    return f'<div class="cs-field-box">{title_html}<div class="cs-field-grid">{"".join(rows)}</div></div>'
+
+
+def render_inline_term_chips_html(items: list[tuple[str, str]]) -> str:
+    """Render compact inline chips pairing plain-Vietnamese meaning right beside each variable code."""
+    chips = [
+        f'<span class="cs-chip">{html.escape(desc)} <code>{html.escape(code)}</code></span>'
+        for desc, code in items
+    ]
+    return f'<div class="cs-chip-row">{"".join(chips)}</div>'
+
+
+def render_quadrant_legend_html() -> str:
+    """Render 4 color-matched behavioral quadrant definitions directly under the segment bar chart."""
+    quads = [
+        ("Persuadables", QUADRANT_COLORS["Persuadables"], "Chỉ mua thêm nhờ có mã — Tập trung ngân sách tặng voucher."),
+        ("Sure Things", QUADRANT_COLORS["Sure Things"], "Khách VIP vốn tự mua — Không tặng để tránh mất biên lãi."),
+        ("Lost Causes", QUADRANT_COLORS["Lost Causes"], "Không phản hồi khuyến mãi — Bỏ qua để không lãng phí."),
+        ("Sleeping Dogs", QUADRANT_COLORS["Sleeping Dogs"], "Nhạy cảm quảng cáo, giảm mua khi nhận tin — Chặn gửi mã."),
+    ]
+    cells = []
+    for name, color, desc in quads:
+        cells.append(
+            '<div class="cs-quad-item">'
+            f'<div class="cs-quad-head"><span class="cs-quad-dot" style="background:{color};"></span>{html.escape(name)}</div>'
+            f'<div class="cs-quad-desc">{html.escape(desc)}</div>'
+            "</div>"
+        )
+    return f'<div class="cs-quad-grid">{"".join(cells)}</div>'
+
+
+def render_sme_steps_html() -> str:
+    """Render minimalist 3-step horizontal workflow for SME CSV self-serve onboarding."""
+    steps = [
+        ("01", "Xuất 2 file CSV từ POS", "File Hóa đơn bán hàng (≥ 8 tuần để mở cả Tab 1) và File Danh sách khách đã gửi mã đợt trước."),
+        ("02", "Tự tách Đối chứng T=0 & Ẩn danh", "Khách chưa nhận mã tự làm Nhóm đối chứng khử nhiễu; SĐT được băm 1 chiều SHA-256."),
+        ("03", "Đồng bộ Tab 1–5 & Xuất danh sách", "Xem toàn bộ cảnh báo, đồ thị nhân quả, What-If bằng VNĐ và tải CSV khách nên phát voucher."),
+    ]
+    cards = []
+    for num, title, desc in steps:
+        cards.append(
+            '<div class="cs-step-card">'
+            f'<div class="cs-step-num">{html.escape(num)}</div>'
+            f'<div class="cs-step-title">{html.escape(title)}</div>'
+            f'<div class="cs-step-desc">{html.escape(desc)}</div>'
+            "</div>"
+        )
+    return f'<div class="cs-steps-grid">{"".join(cards)}</div>'

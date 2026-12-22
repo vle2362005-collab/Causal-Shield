@@ -1,4 +1,4 @@
-"""CausalShield 5-Tab Interactive Dashboard (Global Data Source Switcher: Benchmark USD & Live SME CSV VND)."""
+"""CausalShield 5-Tab Analytics Workspace — Clean Light Editorial UI (Benchmark USD & Live SME CSV VND)."""
 
 from __future__ import annotations
 
@@ -64,12 +64,27 @@ from causalshield.config import ProjectConfig
 from causalshield.fairness import run_fairness_audit
 from causalshield.optimizer import optimize_promotion_budget
 from causalshield.sme_adapter import generate_sample_sme_csvs, run_sme_full_bundle
+from causalshield.ui_theme import (
+    PALETTE,
+    PLOTLY_CONFIG,
+    QUADRANT_COLORS,
+    STRATEGY_COLORS,
+    get_custom_css,
+    render_executive_strip_html,
+    render_field_legend_grid_html,
+    render_inline_term_chips_html,
+    render_quadrant_legend_html,
+    render_section_header_html,
+    render_sme_steps_html,
+    render_top_header_html,
+    style_plotly_fig,
+)
 
 
 st.set_page_config(
     page_title="CausalShield — Trí Tuệ Nhân Quả Dữ Liệu Bán Hàng cho SME",
-    page_icon="🛡️",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 
@@ -154,6 +169,26 @@ FEATURE_VI_LABELS: dict[str, str] = {
     "week_cos": "Chu kỳ mùa vụ trong năm — Cos (week_cos)",
 }
 
+HOUSEHOLD_FIELD_GUIDE: list[tuple[str, str]] = [
+    ("Mã khách hàng ẩn danh", "household_key"),
+    ("Mua lần cuối cách đây bao nhiêu ngày", "pre_recency_days"),
+    ("Đã ghé mua bao nhiêu lần", "pre_frequency"),
+    ("Tổng tiền đã chi trước chiến dịch", "pre_monetary"),
+    ("Trung bình mỗi hóa đơn", "pre_avg_basket"),
+    ("Trước đây từng nhận / dùng mã giảm giá mấy lần", "pre_prior_campaigns · pre_coupon_redemptions"),
+    ("Chi nhánh hay mua", "primary_store_cluster"),
+    ("Độ tuổi / thu nhập nếu có — thiếu thì ghi Unknown", "age_desc · income_desc"),
+    ("Cột kết quả: Sau ngày mở chiến dịch 1 tháng mua bao nhiêu tiền?", "outcome_sales"),
+]
+
+HILLSTROM_FIELD_CHIPS: list[tuple[str, str]] = [
+    ("Lịch sử mua năm trước", "history"),
+    ("Độ mới (lần mua gần nhất)", "recency"),
+    ("Kênh mua", "channel"),
+    ("Vùng ở", "zip_code"),
+    ("Kết quả: Chi tiêu sau 2 tuần", "spend"),
+]
+
 
 def _format_feature_vi(feat: str) -> str:
     if feat in FEATURE_VI_LABELS:
@@ -179,9 +214,9 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
     xs_c = np.linspace(0.06, 0.94, n_c)
     pos = {}
     for x, col in zip(xs_c, confounders):
-        pos[col] = (float(x), 0.85)
-    pos["treated"] = (0.25, 0.20)
-    pos["outcome_sales"] = (0.75, 0.20)
+        pos[col] = (float(x), 0.84)
+    pos["treated"] = (0.26, 0.20)
+    pos["outcome_sales"] = (0.74, 0.20)
 
     for edge in dag_spec.get("edges", []):
         src, dst = edge["source"], edge["target"]
@@ -201,46 +236,53 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
             ayref="y",
             showarrow=True,
             arrowhead=3,
-            arrowsize=1.2,
-            arrowwidth=3 if is_causal else 1.1,
-            arrowcolor="#16a34a" if is_causal else "#94a3b8",
+            arrowsize=1.1,
+            arrowwidth=2.8 if is_causal else 1.0,
+            arrowcolor=PALETTE["accent"] if is_causal else "#CBD5E1",
         )
 
     for node, (x, y) in pos.items():
         if node == "treated":
-            color, label = "#2563eb", "T: Nhận Chiến dịch / Đối chứng (treated)"
-            hover = "Biến can thiệp T: Khách được gửi mã (T=1) vs Nhóm đối chứng tự nhiên (T=0)"
+            color, label = PALETTE["ink"], "T: Nhận chiến dịch / Đối chứng (treated)"
+            hover = "Biến can thiệp T: Khách nhận mã (T=1) so với Nhóm đối chứng tự nhiên (T=0)"
         elif node == "outcome_sales":
-            color, label = "#16a34a", "Y: Chi tiêu sau 1 tháng (outcome_sales)"
+            color, label = PALETTE["accent"], "Y: Chi tiêu sau 1 tháng (outcome_sales)"
             hover = "Cột kết quả: Sau ngày mở chiến dịch 1 tháng, người đó mua bao nhiêu tiền? (outcome_sales)"
         else:
-            color, label = "#f59e0b", node.replace("pre_", "Z: ")
+            color, label = "#64748B", node.replace("pre_", "Z: ")
             hover = f"Biến gây nhiễu Z: {_format_feature_vi(node)}"
         fig.add_trace(
             go.Scatter(
                 x=[x],
                 y=[y],
                 mode="markers+text",
-                marker=dict(size=24 if node in ("treated", "outcome_sales") else 14, color=color),
+                marker=dict(
+                    size=20 if node in ("treated", "outcome_sales") else 11,
+                    color=color,
+                    line=dict(width=1.5, color="#FFFFFF"),
+                ),
                 text=[label],
                 hovertext=[hover],
+                textfont=dict(size=10.5 if node not in ("treated", "outcome_sales") else 12, color=PALETTE["ink"]),
                 textposition="bottom center" if y < 0.5 else "top center",
                 hoverinfo="text",
                 showlegend=False,
             )
         )
 
+    style_plotly_fig(fig, height=320, show_legend=False, margin_t=40, margin_b=14)
     fig.update_layout(
-        title="Đồ thị Nhân quả (Causal DAG) — Cắt đường gây nhiễu Back-door để tính Toán tử do(T)",
+        title="Đồ thị Nhân quả (Causal DAG) — Cắt đường gây nhiễu Back-door từ lịch sử mua Z để tính Toán tử do(T)",
         xaxis=dict(visible=False, range=[-0.08, 1.08]),
-        yaxis=dict(visible=False, range=[0.0, 1.10]),
-        height=340,
-        margin=dict(l=10, r=10, t=45, b=10),
+        yaxis=dict(visible=False, range=[0.0, 1.12]),
     )
     return fig
 
 
-def _resolve_sme_inputs_from_session(sample_inv: pd.DataFrame, sample_camp: pd.DataFrame) -> tuple[pd.DataFrame | None, pd.DataFrame | None, str, str | None]:
+def _resolve_sme_inputs_from_session(
+    sample_inv: pd.DataFrame,
+    sample_camp: pd.DataFrame,
+) -> tuple[pd.DataFrame | None, pd.DataFrame | None, str, str | None]:
     """Read uploaded CSVs or sample SME DataFrames before rendering tabs so Tabs 1-5 stay synchronized."""
     inv_up = st.session_state.get("sme_inv_upload")
     camp_up = st.session_state.get("sme_camp_upload")
@@ -272,47 +314,59 @@ def _render_sme_tab(
     sme_source_label: str,
     sme_error: str | None,
 ) -> None:
-    st.subheader("🏢 Nạp Dữ liệu Doanh nghiệp SME & Đồng bộ Toàn Hệ thống Tab 1 → 5 (KiotViet / Sapo / Haravan — VNĐ)")
-    st.info(
-        "**Cách Doanh nghiệp SME sử dụng xuyên suốt cả 5 Tab mà không cần chạy A/B Test:**\n"
-        "1. **Tải lên 2 file CSV** từ phần mềm bán hàng ở dưới: **(1) Hóa đơn bán hàng** (từ 8 tuần trở lên để mở khóa cả Cảnh báo sớm Tab 1; tùy chọn thêm cột `do_tuoi`, `thu_nhap` cho Tab 4) và **(2) Danh sách khách đã gửi mã khuyến mãi** đợt trước.\n"
-        "2. **Tự động tách Nhóm Đối chứng tự nhiên (`T = 0`) & Đồng bộ Tab 1 → 5:** Ngay khi tải file (hoặc bấm chạy dữ liệu mẫu bên dưới), toàn bộ **Tab 1, Tab 2, Tab 3, Tab 4 và Tab 5** sẽ chuyển sang phân tích chính doanh nghiệp của bạn bằng **VNĐ**!\n"
-        "3. **Chuyển đổi linh hoạt:** Dùng công tắc **Chế độ dữ liệu** ở thanh bên trái để chuyển qua lại 1 chạm giữa *Dữ liệu Doanh nghiệp (VNĐ)* và *Benchmark Quốc tế ($)*."
+    st.markdown(
+        render_section_header_html(
+            "Trạm Nạp Dữ liệu Doanh nghiệp SME (KiotViet / Sapo / Haravan — VNĐ)",
+            "Tải lên 2 file CSV hoặc chạy dữ liệu mẫu để tự động đồng bộ kết quả phân tích bằng VNĐ sang toàn bộ Tab 1 đến Tab 5.",
+        ),
+        unsafe_allow_html=True,
     )
+    st.markdown(render_sme_steps_html(), unsafe_allow_html=True)
 
-    dl1, dl2, dl3 = st.columns([1, 1, 1.4])
+    dl1, dl2, dl3 = st.columns([1, 1, 1.35])
     with dl1:
         st.download_button(
-            "📥 Tải File Mẫu 1: Hóa đơn bán hàng (.csv)",
+            "Tải Mẫu 1: Hóa đơn (.csv)",
             data=sample_inv.to_csv(index=False).encode("utf-8-sig"),
             file_name="hoa_don_ban_hang_mau.csv",
             mime="text/csv",
+            help="Định dạng hóa đơn tối thiểu: ma_khach_hang, ngay_mua, thanh_tien (tùy chọn chi_nhanh, nhom_hang, do_tuoi, thu_nhap).",
         )
     with dl2:
         st.download_button(
-            "📥 Tải File Mẫu 2: Danh sách gửi mã (.csv)",
+            "Tải Mẫu 2: Đã gửi mã (.csv)",
             data=sample_camp.to_csv(index=False).encode("utf-8-sig"),
             file_name="danh_sach_gui_khuyen_mai_mau.csv",
             mime="text/csv",
+            help="Danh sách khách hàng đã nhận tin nhắn/voucher ở đợt trước; khách không nằm trong file này tự làm Nhóm đối chứng T=0.",
         )
     with dl3:
         st.button(
-            "⚡ Chạy thử & Đồng bộ Tab 1→5 bằng Dữ liệu Mẫu SME Việt Nam (300 khách — VNĐ)",
+            "Chạy thử mẫu SME (300 khách · VNĐ)",
             key="btn_sme_demo",
             type="primary",
+            help="Kích hoạt bộ dữ liệu mẫu 24 tuần của chuỗi 3 chi nhánh TP.HCM và đồng bộ sang toàn bộ 5 Tab.",
         )
 
-    st.markdown("#### Hoặc tải lên 2 file CSV thực tế của doanh nghiệp bạn")
+    st.markdown(
+        render_section_header_html(
+            "Tải lên 2 file CSV thực tế của doanh nghiệp",
+            "SĐT/mã khách hàng được băm 1 chiều SHA-256 ngay trên bộ nhớ tạm, không lưu dữ liệu thô.",
+        ),
+        unsafe_allow_html=True,
+    )
     up1, up2 = st.columns(2)
     up1.file_uploader(
-        "File 1 — Hóa đơn bán hàng (`ma_khach_hang`, `ngay_mua`, `thanh_tien`, tùy chọn `chi_nhanh`, `nhom_hang`, `do_tuoi`, `thu_nhap`)",
+        "File 1 — Hóa đơn bán hàng (cần: ma_khach_hang, ngay_mua, thanh_tien)",
         type=["csv"],
         key="sme_inv_upload",
+        help="Khuyến nghị xuất từ 8 tuần hóa đơn trở lên để mở khóa đầy đủ Cảnh báo sớm Conformal ở Tab 1. Có thể kèm cột chi_nhanh, nhom_hang, do_tuoi, thu_nhap.",
     )
     up2.file_uploader(
-        "File 2 — Danh sách khách đã gửi khuyến mãi (`ma_khach_hang`, tùy chọn `ngay_gui_ma`, `ten_chien_dich`)",
+        "File 2 — Danh sách khách đã gửi khuyến mãi (cần: ma_khach_hang)",
         type=["csv"],
         key="sme_camp_upload",
+        help="Nên chọn danh sách khách ĐƯỢC GỬI tin/voucher (Intent-to-Treat), không chỉ danh sách khách đã bấm dùng mã. Có thể kèm ngay_gui_ma, ten_chien_dich.",
     )
 
     p1, p2, p3, p4 = st.columns(4)
@@ -323,6 +377,7 @@ def _render_sme_tab(
         value=int(st.session_state.get("sme_voucher_vnd", 40_000)),
         step=5_000,
         key="sme_voucher_vnd",
+        help="Tổng chi phí trực tiếp cho mỗi khách hàng khi gửi mã khuyến mãi (giá trị giảm + phí Zalo OA / SMS).",
     )
     p2.slider(
         "Biên lãi gộp trung bình (%)",
@@ -331,6 +386,7 @@ def _render_sme_tab(
         value=int(st.session_state.get("sme_margin_pct", 35)),
         step=5,
         key="sme_margin_pct",
+        help="Tỷ lệ lợi nhuận gộp trên doanh thu (dùng để tính điểm hòa vốn voucher và lãi ròng tăng thêm).",
     )
     p3.number_input(
         "Ngân sách khuyến mãi đợt tới (VNĐ)",
@@ -339,11 +395,13 @@ def _render_sme_tab(
         value=int(st.session_state.get("sme_budget_vnd", 3_000_000)),
         step=500_000,
         key="sme_budget_vnd",
+        help="Ngân sách tối đa dự kiến cho đợt phát voucher tiếp theo.",
     )
     p4.checkbox(
         "Ẩn danh SĐT/Mã khách (SHA-256)",
         value=bool(st.session_state.get("sme_anonymize", True)),
         key="sme_anonymize",
+        help="Bật để mã hóa 1 chiều số điện thoại thành mã KH_XXXXXXXXXX theo chuẩn bảo vệ dữ liệu cá nhân.",
     )
 
     if sme_error:
@@ -351,10 +409,7 @@ def _render_sme_tab(
         return
 
     if sme_bundle is None:
-        st.caption(
-            "👆 Bấm nút **Chạy thử & Đồng bộ Tab 1→5 bằng Dữ liệu Mẫu SME Việt Nam** ở trên (hoặc tải 2 file CSV của bạn lên) "
-            "để xem toàn bộ hệ thống phân tích trên dữ liệu doanh nghiệp bằng VNĐ."
-        )
+        st.caption("Bấm nút Chạy thử mẫu SME Việt Nam hoặc tải lên 2 file CSV ở trên để xem kết quả phân tích và xuất danh sách phát voucher.")
         return
 
     psum = sme_bundle["panel_summary"]
@@ -364,29 +419,40 @@ def _render_sme_tab(
     causal_vnd = float(ate_tbl.loc["CausalForestDML", "ate"])
 
     sync_note = (
-        "🔄 **Đã đồng bộ sang toàn bộ Tab 1, Tab 2, Tab 3 và Tab 4 (VNĐ)!** Bạn có thể bấm lên các tab phía trên để xem chi tiết."
+        "Đã đồng bộ sang toàn bộ Tab 1–4 (VNĐ)."
         if st.session_state.get("active_data_source") == "sme"
-        else "ℹ️ Thanh bên trái đang chọn **Benchmark Quốc tế ($)**. Hãy gạt sang **🏢 Doanh nghiệp SME (VNĐ)** ở thanh bên trái để xem dữ liệu này trên cả Tab 1–4."
+        else "Thanh bên trái đang chọn Benchmark Quốc tế ($); gạt sang Doanh nghiệp SME (VNĐ) để xem dữ liệu này trên Tab 1–4."
     )
     st.success(
-        f"✅ Đã phân tích xong **{sme_source_label}** (Lịch sử hóa đơn: `{sme_bundle['invoice_min_date']}` → `{sme_bundle['invoice_max_date']}`, "
-        f"`{sme_bundle['n_unique_weeks']}` tuần; Mốc đánh giá chiến dịch: `{psum['campaign_start_date']}` → `{psum['post_end_date']}`): "
-        f"Tổng **{psum['n_customers']} khách**, trong đó **{psum['n_treated']} khách Nhận mã (`T=1`)** và hệ thống tự động tách "
-        f"**{psum['n_control']} khách vào Nhóm Đối chứng tự nhiên (`T=0`)**!\n\n{sync_note}"
+        f"Đã phân tích xong {sme_source_label} ({sme_bundle['n_unique_weeks']} tuần hóa đơn; mốc đánh giá {psum['campaign_start_date']} → {psum['post_end_date']}): "
+        f"{psum['n_customers']} khách hàng gồm {psum['n_treated']} khách Nhận mã (T=1) và tự động tách {psum['n_control']} khách vào Nhóm Đối chứng tự nhiên (T=0). {sync_note}"
     )
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Ảo giác BI thường (Trừ ngang)", f"{naive_vnd:+,.0f} đ/khách", delta="Bị nhiễu do ưu tiên VIP", delta_color="off")
-    k2.metric("Tác động Thật (CausalShield)", f"{causal_vnd:+,.0f} đ/khách", delta="Đã khử nhiễu lịch sử mua")
+    k1.metric(
+        "Ảo giác BI thường (Naive)",
+        f"{naive_vnd:+,.0f} đ/khách",
+        delta="Bị nhiễu do ưu tiên VIP",
+        delta_color="off",
+        help="Chênh lệch trừ ngang giữa khách nhận mã và chưa nhận mã — bị thổi phồng vì nhân viên thường gửi mã cho khách VIP sẵn.",
+    )
+    k2.metric(
+        "Tác động Thật (CausalShield)",
+        f"{causal_vnd:+,.0f} đ/khách",
+        delta="Đã khử nhiễu lịch sử mua",
+        help="Tác động nhân quả thuần túy sau khi cân bằng lịch sử chi tiêu giữa nhóm nhận mã và nhóm đối chứng tự nhiên.",
+    )
     k3.metric(
         "Lãi ròng Đợt tới (CausalShield)",
         f"{comp_tbl.loc['CausalShield', 'net_incremental_profit']:+,.0f} đ",
         delta=f"ROI {comp_tbl.loc['CausalShield', 'roi_pct']:.1f}%",
+        help="Lợi nhuận tăng thêm ròng dự kiến khi chỉ tặng voucher cho nhóm Persuadables sinh lời dương.",
     )
     k4.metric(
-        "Vượt hơn cách tặng VIP (RFM)",
+        "Vượt cách tặng VIP (RFM)",
         f"{comp_tbl.loc['CausalShield', 'savings_vs_rfm']:+,.0f} đ",
         delta=f"RFM: {comp_tbl.loc['RFM', 'net_incremental_profit']:+,.0f} đ",
+        help="Khoản lợi nhuận tiết kiệm và gia tăng thêm so với cách truyền thống chỉ lọc khách VIP theo RFM để tặng mã.",
     )
 
     c_left, c_right = st.columns(2)
@@ -398,58 +464,75 @@ def _render_sme_tab(
                 x="pct_targeted",
                 y="net_incremental_profit",
                 color="strategy",
-                title="Đường cong Lợi nhuận Ròng Tăng thêm (VNĐ) theo % Khách hàng Phát Voucher",
+                color_discrete_map=STRATEGY_COLORS,
+                title="Lợi nhuận Ròng Tăng thêm (VNĐ) theo % Khách hàng Phát Voucher",
                 labels={"pct_targeted": "% Tệp khách hàng phát voucher", "net_incremental_profit": "Lợi nhuận ròng tăng thêm (VNĐ)"},
             )
-            fig_sme.add_hline(y=0, line_dash="dot", line_color="#64748b")
-            fig_sme.update_layout(height=330)
-            st.plotly_chart(fig_sme, width="stretch")
+            fig_sme.add_hline(y=0, line_dash="dot", line_color=PALETTE["neutral"])
+            style_plotly_fig(fig_sme, height=340)
+            st.plotly_chart(fig_sme, width="stretch", config=PLOTLY_CONFIG)
     with c_right:
-        st.markdown("**Bảng so sánh Hiệu quả Kinh tế dưới Ngân sách của Doanh nghiệp (VNĐ)**")
+        st.markdown(
+            render_section_header_html(
+                "So sánh hiệu quả kinh tế dưới ngân sách hiện tại (VNĐ)",
+                "Đối chiếu trực tiếp chiến lược CausalShield với cách tặng VIP (RFM), dự báo chi tiêu và ngẫu nhiên.",
+            ),
+            unsafe_allow_html=True,
+        )
         st.dataframe(sme_bundle["optimization"]["comparison"], width="stretch", hide_index=True)
 
     rec_df = sme_bundle["recommended_targets"]
     avoid_df = sme_bundle["avoid_targets"]
 
     sme_col_cfg = {
-        "customer_display_id": st.column_config.TextColumn("Mã khách hàng ẩn danh"),
+        "customer_display_id": st.column_config.TextColumn("Mã khách hàng ẩn danh", help="Mã khách hàng sau khi băm SHA-256."),
         "primary_store_cluster": st.column_config.TextColumn("Chi nhánh hay mua (primary_store_cluster)"),
         "primary_department": st.column_config.TextColumn("Ngành hàng chính"),
-        "pre_monetary": st.column_config.NumberColumn("Tổng chi trước chiến dịch (pre_monetary)", format="%,.0f đ"),
-        "pre_recency_days": st.column_config.NumberColumn("Mua lần cuối cách đây — ngày (pre_recency_days)", format="%.0f ngày"),
-        "cate": st.column_config.NumberColumn("Chi tiêu tăng thêm dự kiến (CATE)", format="%+,.0f đ"),
+        "pre_monetary": st.column_config.NumberColumn("Tổng chi trước KM (pre_monetary)", format="%,.0f đ"),
+        "pre_recency_days": st.column_config.NumberColumn("Mua lần cuối cách đây (pre_recency_days)", format="%.0f ngày"),
+        "cate": st.column_config.NumberColumn("Chi tiêu tăng thêm thật (CATE)", format="%+,.0f đ"),
         "expected_net_profit": st.column_config.NumberColumn("Lãi ròng tăng thêm dự kiến", format="%+,.0f đ"),
-        "uplift_segment": st.column_config.TextColumn("Nhóm phản ứng nhân quả"),
+        "uplift_segment": st.column_config.TextColumn("Nhóm hành vi nhân quả"),
         "ly_do_khong_gui_ma": st.column_config.TextColumn("Lý do không nên gửi mã"),
     }
 
     out1, out2 = st.columns(2)
     with out1:
-        st.markdown(f"#### 🎯 Danh sách NÊN TẶNG VOUCHER đợt tới ({len(rec_df)} khách `Persuadables`)")
+        st.markdown(
+            render_section_header_html(
+                f"Danh sách NÊN TẶNG VOUCHER ({len(rec_df)} khách Persuadables)",
+                "Nhóm khách hàng chỉ mua thêm nhờ có khuyến mãi và tạo lãi ròng dương sau khi trừ chi phí mã.",
+            ),
+            unsafe_allow_html=True,
+        )
         st.download_button(
-            f"📥 Xuất CSV {len(rec_df)} khách Nên Tặng Voucher (đẩy vào Zalo OA / KiotViet)",
+            f"Xuất CSV {len(rec_df)} khách Nên Tặng Voucher",
             data=rec_df.to_csv(index=False).encode("utf-8-sig"),
             file_name="danh_sach_nen_tang_voucher.csv",
             mime="text/csv",
+            help="Tải file CSV chuẩn UTF-8 BOM để nhập thẳng vào Zalo OA, KiotViet hoặc Sapo.",
         )
         st.dataframe(rec_df.head(15), width="stretch", hide_index=True, column_config=sme_col_cfg)
     with out2:
-        st.markdown(f"#### 🚫 Danh sách KHÔNG NÊN TỐN MÃ ({len(avoid_df)} khách `Sure Things` & `Sleeping Dogs`)")
+        st.markdown(
+            render_section_header_html(
+                f"Danh sách KHÔNG NÊN TỐN MÃ ({len(avoid_df)} khách Sure Things & Sleeping Dogs)",
+                "Loại bỏ khách VIP tự mua để giữ biên lãi và chặn gửi tin với nhóm phản cảm khuyến mãi.",
+            ),
+            unsafe_allow_html=True,
+        )
         st.download_button(
-            f"📥 Xuất CSV {len(avoid_df)} khách Cần Loại trừ Khuyến mãi (Tiết kiệm ngân sách)",
+            f"Xuất CSV {len(avoid_df)} khách Cần Loại trừ Khuyến mãi",
             data=avoid_df.to_csv(index=False).encode("utf-8-sig"),
             file_name="danh_sach_khong_gui_voucher.csv",
             mime="text/csv",
+            help="Danh sách loại trừ giúp tránh đốt ngân sách vào nhóm không cần giảm giá.",
         )
         st.dataframe(avoid_df.head(15), width="stretch", hide_index=True, column_config=sme_col_cfg)
 
 
 def main() -> None:
-    st.title("🛡️ CausalShield — Trí Tuệ Nhân Quả Dữ Liệu Bán Hàng Cho SME")
-    st.caption(
-        "Mảnh ghép trí tuệ nhân quả giúp doanh nghiệp vừa và nhỏ tối ưu ngân sách khuyến mãi và cảnh báo sớm "
-        "sụt giảm doanh số có kiểm chứng ngay trên dữ liệu POS sẵn có — không cần chạy A/B testing tốn kém."
-    )
+    st.markdown(get_custom_css(), unsafe_allow_html=True)
 
     cache_dir = _resolve_cache_dir()
     try:
@@ -512,16 +595,17 @@ def main() -> None:
                 st.session_state["active_data_source"] = "benchmark"
 
     with st.sidebar:
-        st.header("Nguồn Dữ liệu & Hệ thống")
+        st.markdown('<div class="cs-sb-kicker">Nguồn dữ liệu hiển thị</div>', unsafe_allow_html=True)
         active_source = st.radio(
             "Chế độ dữ liệu (Tab 1 → 5):",
             options=["benchmark", "sme"],
             format_func=lambda mode: (
-                "📊 Benchmark Quốc tế ($)"
+                "Benchmark Quốc tế ($)"
                 if mode == "benchmark"
-                else "🏢 Doanh nghiệp SME (VNĐ)"
+                else "Doanh nghiệp SME (VNĐ)"
             ),
             key="active_data_source",
+            help="Chuyển đổi 1 chạm toàn bộ Tab 1–5 giữa bộ dữ liệu kiểm chứng chuẩn quốc tế (USD) và dữ liệu bán hàng SME từ Tab 5 (VNĐ).",
         )
 
         # If user toggled directly to "sme" on the sidebar for the first time, compute the SME sample bundle right away
@@ -537,16 +621,21 @@ def main() -> None:
                 anonymize_ids=bool(st.session_state.get("sme_anonymize", True)),
             )
 
+        st.markdown('<div class="cs-sb-divider"></div><div class="cs-sb-kicker">Quy mô dữ liệu đang mở</div>', unsafe_allow_html=True)
         if active_source == "sme" and sme_bundle is not None:
             psum_sb = sme_bundle["panel_summary"]
-            st.metric("Tổng hóa đơn SME", f"{sme_bundle['n_invoices']:,}")
-            st.metric("Số khách hàng phân tích", f"{psum_sb['n_customers']:,}")
-            st.metric("Nhận mã / Đối chứng T=0", f"{psum_sb['n_treated']} / {psum_sb['n_control']}")
+            st.metric("Tổng hóa đơn SME", f"{sme_bundle['n_invoices']:,}", help="Tổng số dòng hóa đơn đã nạp từ File 1.")
+            st.metric("Số khách hàng phân tích", f"{psum_sb['n_customers']:,}", help="Tổng khách có lịch sử mua trước ngày mở chiến dịch.")
+            st.metric(
+                "Nhận mã / Đối chứng (T=0)",
+                f"{psum_sb['n_treated']} / {psum_sb['n_control']}",
+                help="Tỷ lệ khách nhận mã khuyến mãi so với Nhóm đối chứng tự nhiên được tách tự động.",
+            )
         else:
             etl_sum = data["etl_summary"]
-            st.metric("Tổng bản ghi thô (Big Data)", f"{etl_sum.get('total_raw_records', 0):,}")
-            st.metric("Số hộ gia đình phân tích", f"{etl_sum.get('n_households', 0):,}")
-            st.metric("Dung lượng UI Cache", f"{data['manifest'].get('total_size_mb', 0):.2f} MB")
+            st.metric("Tổng bản ghi thô (Big Data)", f"{etl_sum.get('total_raw_records', 0):,}", help="Tổng số dòng giao dịch và hiển thị từ bộ Dunnhumby Complete Journey.")
+            st.metric("Số hộ gia đình phân tích", f"{etl_sum.get('n_households', 0):,}", help="Tổng hộ gia đình có đầy đủ lịch sử mua trước chiến dịch Campaign 18.")
+            st.metric("Dung lượng UI Cache", f"{data['manifest'].get('total_size_mb', 0):.2f} MB", help="Dữ liệu tiền xử lý nén gọn dưới 50 MB giúp tải tức thì trên Cloud.")
 
     is_sme_mode = active_source == "sme" and sme_bundle is not None
     currency = "VND" if is_sme_mode else "USD"
@@ -567,6 +656,7 @@ def main() -> None:
         dr_ope = sme_bundle["causal"]["dr_ope_summary"]
         cluster_state_key = "tab3_cluster_sme"
         dept_state_key = "tab3_dept_sme"
+        source_badge = f"Chế độ SME (VNĐ) · {sme_bundle['panel_summary']['n_customers']:,} khách"
     else:
         fc_avail = True
         fc_unavail_msg = ""
@@ -582,24 +672,77 @@ def main() -> None:
         dr_ope = data["dr_ope_summary"]
         cluster_state_key = "tab3_cluster"
         dept_state_key = "tab3_dept"
+        source_badge = "Benchmark Quốc tế (USD $) · 39,6M bản ghi"
 
     hill_rec = data["hillstrom_recovery"]
     hill_curves = data["hillstrom_curves"]
     hill_metrics = data["hillstrom_metrics"]
 
+    # Top Header + 3-Card Executive Decision Strip (understand the whole value proposition in 3 seconds)
+    st.markdown(render_top_header_html(is_sme_mode=is_sme_mode, source_badge=source_badge), unsafe_allow_html=True)
+
+    ate_indexed = ate_df.set_index("method")
+    naive_ate_val = float(ate_indexed.loc["Naive", "ate"])
+    cf_ate_val = float(ate_indexed.loc["CausalForestDML", "ate"])
+
     if is_sme_mode:
-        st.caption(
-            f"🏢 **Đang hiển thị toàn bộ Tab 1 → 5 theo nguồn:** `{sme_source_label}` (Đơn vị: **VNĐ**). "
-            "Bạn có thể chuyển về `📊 Benchmark Quốc tế ($)` ở thanh bên trái bất cứ lúc nào."
+        exec_comp = sme_bundle["optimization"]["comparison"].set_index("strategy")
+    else:
+        default_opt = optimize_promotion_budget(
+            hh_cate,
+            budget=round(0.30 * len(hh_cate) * 5.0, 1),
+            margin_rate=0.30,
+            campaign_cost=5.0,
         )
+        exec_comp = default_opt["comparison"].set_index("strategy")
+
+    cs_profit_val = float(exec_comp.loc["CausalShield", "net_incremental_profit"])
+    cs_roi_val = float(exec_comp.loc["CausalShield", "roi_pct"])
+    savings_vs_rfm_val = float(exec_comp.loc["CausalShield", "savings_vs_rfm"])
+
+    if fc_avail:
+        card1 = {
+            "label": "Rủi ro sụt giảm doanh số",
+            "tag": "Conformal 90%",
+            "value": f"{fc_metrics['n_alerts']} điểm cảnh báo",
+            "sub": f"Tỷ lệ báo động giả {fc_metrics['false_alarm_rate']*100:.2f}% (≤ 5%) · phát hiện sớm {fc_metrics['avg_lead_time_weeks']} tuần",
+            "tone": "danger" if int(fc_metrics["n_alerts"]) > 0 else "teal",
+        }
+    else:
+        card1 = {
+            "label": "Rủi ro sụt giảm doanh số",
+            "tag": "Conformal 90%",
+            "value": "Cần ≥ 8 tuần hóa đơn",
+            "sub": f"File hiện có {sme_bundle['n_unique_weeks']} tuần lịch sử · Tab 2–5 đã hoàn tất",
+            "tone": "neutral",
+        }
+
+    exec_cards = [
+        card1,
+        {
+            "label": "Hiệu ứng thật của khuyến mãi",
+            "tag": "Đã khử nhiễu",
+            "value": f"{_fmt_money(cf_ate_val, currency, signed=True)}/{unit_label}",
+            "sub": f"So với ảo giác BI trừ ngang {_fmt_money(naive_ate_val, currency, signed=True)}/{unit_label} (bị thiên lệch VIP)",
+            "tone": "teal",
+        },
+        {
+            "label": "Lợi nhuận ròng tối ưu",
+            "tag": f"ROI {cs_roi_val:.1f}%",
+            "value": _fmt_money(cs_profit_val, currency, signed=True),
+            "sub": f"Vượt cách tặng VIP (RFM) {_fmt_money(savings_vs_rfm_val, currency, signed=True)}",
+            "tone": "positive" if cs_profit_val >= 0 else "neutral",
+        },
+    ]
+    st.markdown(render_executive_strip_html(exec_cards), unsafe_allow_html=True)
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs(
         [
-            "1️⃣ Cảnh báo sớm Conformal",
-            "2️⃣ Phòng thí nghiệm Nhân quả",
-            "3️⃣ Tối ưu Khuyến mãi & What-If",
-            "4️⃣ Đạo đức Dữ liệu & Minh bạch",
-            "5️⃣ 🏢 Doanh nghiệp SME Dùng thử",
+            "Cảnh báo sớm",
+            "Phòng thí nghiệm Nhân quả",
+            "Tối ưu ngân sách",
+            "Công bằng & Minh bạch",
+            "Dữ liệu Doanh nghiệp",
         ]
     )
 
@@ -607,25 +750,40 @@ def main() -> None:
     # TAB 1: CONFORMAL EARLY-WARNING & SHAP
     # ------------------------------------------------------------------
     with tab1:
-        st.subheader("Cảnh báo sớm Sụt giảm Doanh số có Bảo chứng Xác suất (Conformal Early-Warning)")
-        st.info(
-            "**Hiểu đơn giản cho Chủ Doanh nghiệp:** Phần mềm bán hàng thông thường báo động theo ngưỡng cứng (ví dụ cứ giảm 20% là báo), "
-            "dẫn tới báo động giả liên tục ở mặt hàng biến động mạnh. **Dải màu xanh Conformal** dưới đây tự co giãn theo độ biến động riêng "
-            "của từng ngành hàng — chỉ đánh dấu **❌ đỏ** khi doanh số rơi thủng ngưỡng an toàn toán học (tỷ lệ báo động giả < 5%)."
+        st.markdown(
+            render_section_header_html(
+                "Cảnh báo sớm sụt giảm doanh số có bảo chứng xác suất (Conformal Early-Warning)",
+                "Dải tin cậy tự co giãn theo độ biến động riêng của từng ngành hàng — chỉ đánh dấu đỏ khi doanh số rơi thủng ngưỡng an toàn toán học (< 5% báo động giả).",
+            ),
+            unsafe_allow_html=True,
         )
         if not fc_avail:
             st.warning(fc_unavail_msg)
         else:
             c1, c2, c3, c4 = st.columns(4)
             c1.metric(
-                "LightGBM WAPE",
+                "Sai số dự báo (LightGBM WAPE)",
                 f"{fc_metrics['lgbm_wape']*100:.1f}%",
                 delta=f"sMAPE {fc_metrics['lgbm_smape']*100:.1f}% vs Naive {fc_metrics['naive_smape']*100:.1f}%",
                 delta_color="inverse",
+                help="WAPE đo sai số tổng doanh số tuyệt đối giữa mô hình LightGBM chuẩn hóa và doanh số thực tế — càng thấp càng chính xác.",
             )
-            c2.metric("Tỷ lệ Báo động giả (Lower-tail)", f"{fc_metrics['false_alarm_rate']*100:.2f}%", delta="Mục tiêu ≤ 5.0%")
-            c3.metric("Số điểm cảnh báo sụt giảm", f"{fc_metrics['n_alerts']}")
-            c4.metric("Cảnh báo sớm trung bình", f"{fc_metrics['avg_lead_time_weeks']} tuần trước đáy")
+            c2.metric(
+                "Báo động giả (Lower-tail)",
+                f"{fc_metrics['false_alarm_rate']*100:.2f}%",
+                delta="Mục tiêu ≤ 5.0%",
+                help="Tỷ lệ cảnh báo nhầm ở đuôi dưới khi không có sụt giảm thực sự. Bảo chứng toán học Split Conformal giữ mức này dưới 5%.",
+            )
+            c3.metric(
+                "Điểm cảnh báo sụt giảm",
+                f"{fc_metrics['n_alerts']}",
+                help="Tổng số tuần có doanh số thực tế rơi xuống dưới ngưỡng sàn Conformal 90% trong cửa sổ kiểm thử.",
+            )
+            c4.metric(
+                "Cảnh báo sớm trung bình",
+                f"{fc_metrics['avg_lead_time_weeks']} tuần",
+                help="Số tuần phát hiện sớm trung bình trước khi chuỗi doanh số chạm đáy sụt giảm.",
+            )
 
             series_pairs = (
                 fc_preds.groupby(["store_cluster", "department"], as_index=False)["is_decline_alert"]
@@ -633,24 +791,31 @@ def main() -> None:
                 .sort_values("is_decline_alert", ascending=False)
             )
             if series_pairs.empty:
-                st.info("Chưa có chuỗi dữ liệu dự báo trong cửa sổ kiểm thử.")
+                st.caption("Chưa có chuỗi dữ liệu dự báo trong cửa sổ kiểm thử.")
             else:
                 pair_options = [(str(r.store_cluster), str(r.department), int(r.is_decline_alert)) for r in series_pairs.itertuples()]
-                sel_pair = st.selectbox(
-                    "Chọn Cụm Cửa hàng / Chi nhánh × Ngành hàng để kiểm tra:",
-                    pair_options,
-                    key="tab1_pair_sme" if is_sme_mode else "tab1_pair_bench",
-                    format_func=lambda p: f"{p[0]} | {p[1]} ({p[2]} cảnh báo)",
-                )
+                ctrl_l, ctrl_r = st.columns([1.8, 1.2], vertical_alignment="bottom")
+                with ctrl_l:
+                    sel_pair = st.selectbox(
+                        "Chọn Cụm Cửa hàng / Chi nhánh × Ngành hàng để kiểm tra:",
+                        pair_options,
+                        key="tab1_pair_sme" if is_sme_mode else "tab1_pair_bench",
+                        format_func=lambda p: f"{p[0]} | {p[1]} ({p[2]} cảnh báo)",
+                        help="Danh sách sắp xếp ưu tiên các cặp Chi nhánh × Ngành hàng có nhiều điểm cảnh báo rơi ngưỡng nhất lên đầu.",
+                    )
                 sel_cluster, sel_dept, sel_alert_cnt = sel_pair
 
-                if st.button(
-                    f"🎯 Chuyển cụm/ngành hàng ({sel_cluster} · {sel_dept}) sang Tab 3 để tối ưu giải cứu",
-                    key="handoff_tab1_to_tab3",
-                ):
+                with ctrl_r:
+                    handoff_clicked = st.button(
+                        f"Mở Tab 3 tối ưu ({sel_cluster} · {sel_dept})",
+                        key="handoff_tab1_to_tab3",
+                        type="primary",
+                        help="Tự động điền chi nhánh và ngành hàng đang sụt giảm vào bộ lọc tối ưu ngân sách ở Tab 3.",
+                    )
+                if handoff_clicked:
                     st.session_state[cluster_state_key] = sel_cluster
                     st.session_state[dept_state_key] = sel_dept
-                    st.success(f"Đã đồng bộ bộ lọc sang Tab 3: **{sel_cluster} | {sel_dept}** ({sel_alert_cnt} cảnh báo). Hãy bấm sang Tab 3!")
+                    st.success(f"Đã đồng bộ bộ lọc sang Tab 3: {sel_cluster} | {sel_dept} ({sel_alert_cnt} cảnh báo). Bấm sang Tab 3 để xem phương án giải cứu.")
 
                 sub_fc = fc_preds[(fc_preds["store_cluster"] == sel_cluster) & (fc_preds["department"] == sel_dept)].sort_values("week_no")
 
@@ -660,13 +825,30 @@ def main() -> None:
                         x=list(sub_fc["week_no"]) + list(sub_fc["week_no"])[::-1],
                         y=list(sub_fc["upper_bound"]) + list(sub_fc["lower_bound"])[::-1],
                         fill="toself",
-                        fillcolor="rgba(37, 99, 235, 0.15)",
+                        fillcolor="rgba(15, 118, 110, 0.11)",
                         line=dict(color="rgba(255,255,255,0)"),
-                        name="Dải tin cậy Conformal (90%)",
+                        name="Dải an toàn Conformal (90%)",
                     )
                 )
-                fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["pred_sales"], mode="lines", name="Dự báo LightGBM", line=dict(color="#2563eb")))
-                fig_fc.add_trace(go.Scatter(x=sub_fc["week_no"], y=sub_fc["actual_sales"], mode="lines+markers", name="Doanh số thực tế", line=dict(color="#0f172a")))
+                fig_fc.add_trace(
+                    go.Scatter(
+                        x=sub_fc["week_no"],
+                        y=sub_fc["pred_sales"],
+                        mode="lines",
+                        name="Dự báo LightGBM",
+                        line=dict(color=PALETTE["accent"], width=2.2),
+                    )
+                )
+                fig_fc.add_trace(
+                    go.Scatter(
+                        x=sub_fc["week_no"],
+                        y=sub_fc["actual_sales"],
+                        mode="lines+markers",
+                        name="Doanh số thực tế",
+                        line=dict(color=PALETTE["ink"], width=2.0),
+                        marker=dict(size=5, color=PALETTE["ink"]),
+                    )
+                )
                 alerts_pt = sub_fc[sub_fc["is_decline_alert"]]
                 if not alerts_pt.empty:
                     fig_fc.add_trace(
@@ -674,8 +856,8 @@ def main() -> None:
                             x=alerts_pt["week_no"],
                             y=alerts_pt["actual_sales"],
                             mode="markers",
-                            name="Cảnh báo sụt giảm bất thường",
-                            marker=dict(color="#dc2626", size=11, symbol="x"),
+                            name="Cảnh báo rơi ngưỡng",
+                            marker=dict(color=PALETTE["danger"], size=11, symbol="x", line=dict(width=1.5)),
                         )
                     )
                 y_axis_label = "Doanh số (VNĐ)" if currency == "VND" else "Doanh số ($)"
@@ -683,13 +865,19 @@ def main() -> None:
                     title=f"Dự báo & Dải Conformal: {sel_cluster} — {sel_dept} (theo tuần tương đối WEEK_NO)",
                     xaxis_title="Tuần (WEEK_NO)",
                     yaxis_title=y_axis_label,
-                    height=380,
                 )
-                st.plotly_chart(fig_fc, width="stretch")
+                style_plotly_fig(fig_fc, height=380)
+                st.plotly_chart(fig_fc, width="stretch", config=PLOTLY_CONFIG)
 
                 col_l, col_r = st.columns(2)
                 with col_l:
-                    st.markdown("**Top yếu tố giải thích nguyên nhân chuẩn hóa theo nền (SHAP Drivers)**")
+                    st.markdown(
+                        render_section_header_html(
+                            "Yếu tố giải thích biến động (SHAP Drivers)",
+                            "Đo mức đóng góp chuẩn hóa của từng yếu tố tới mức dự báo (xanh lá kéo tăng, đỏ kéo giảm).",
+                        ),
+                        unsafe_allow_html=True,
+                    )
                     sub_shap = shap_df[(shap_df["store_cluster"] == sel_cluster) & (shap_df["department"] == sel_dept)].head(8).copy()
                     if not sub_shap.empty:
                         sub_shap["feature_vi"] = sub_shap["feature"].astype(str).map(_format_feature_vi)
@@ -699,15 +887,21 @@ def main() -> None:
                             y="feature_vi",
                             orientation="h",
                             color="direction",
-                            labels={"shap_value": "Mức đóng góp SHAP", "feature_vi": "Yếu tố ảnh hưởng"},
-                            color_discrete_map={"positive": "#16a34a", "negative": "#dc2626"},
+                            labels={"shap_value": "Mức đóng góp SHAP", "feature_vi": ""},
+                            color_discrete_map={"positive": PALETTE["positive"], "negative": PALETTE["danger"]},
                         )
-                        fig_shap.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
-                        st.plotly_chart(fig_shap, width="stretch")
+                        style_plotly_fig(fig_shap, height=310, margin_t=28)
+                        st.plotly_chart(fig_shap, width="stretch", config=PLOTLY_CONFIG)
                     else:
-                        st.info("Chuỗi này không kích hoạt cảnh báo sụt giảm trong cửa sổ kiểm thử.")
+                        st.caption("Chuỗi này không kích hoạt cảnh báo sụt giảm trong cửa sổ kiểm thử.")
                 with col_r:
-                    st.markdown("**Danh sách cảnh báo sụt giảm gần nhất**")
+                    st.markdown(
+                        render_section_header_html(
+                            "Danh sách điểm cảnh báo nghiêm trọng nhất",
+                            "Sắp xếp theo mức độ rơi sâu dưới ngưỡng sàn Conformal (severity_score).",
+                        ),
+                        unsafe_allow_html=True,
+                    )
                     alert_tbl = fc_preds[fc_preds["is_decline_alert"]].sort_values("severity_score", ascending=False)[
                         ["week_no", "store_cluster", "department", "actual_sales", "lower_bound", "severity_score"]
                     ].head(10)
@@ -722,7 +916,7 @@ def main() -> None:
                             "department": st.column_config.TextColumn("Ngành hàng"),
                             "actual_sales": st.column_config.NumberColumn("Doanh số thực tế", format=money_fmt),
                             "lower_bound": st.column_config.NumberColumn("Ngưỡng sàn Conformal", format=money_fmt),
-                            "severity_score": st.column_config.NumberColumn("Mức độ nghiêm trọng", format="%.3f"),
+                            "severity_score": st.column_config.NumberColumn("Độ nghiêm trọng", format="%.3f"),
                         },
                     )
 
@@ -730,32 +924,31 @@ def main() -> None:
     # TAB 2: CAUSAL LAB (3 GIFTS + REFUTATIONS + HILLSTROM RCT PROOF)
     # ------------------------------------------------------------------
     with tab2:
-        st.subheader("Phòng thí nghiệm Nhân quả — 3 Món quà Causal Inference & Kiểm chứng 4 tầng")
-        naive_ate_val = float(ate_df.set_index("method").loc["Naive", "ate"])
         if is_sme_mode:
             psum_t2 = sme_bundle["panel_summary"]
-            dataset_intro = (
-                f"**① Dữ liệu Doanh nghiệp SME & Nhóm Đối chứng Tự nhiên (`{sme_source_label}` — "
-                f"{psum_t2['n_customers']} khách, trong đó {psum_t2['n_control']} khách `T = 0` không được gửi mã):**\n"
-                f"Nếu trừ ngang kiểu BI thường (`Naive`), doanh nghiệp bị ảo giác chiến dịch mang lại **{_fmt_money(naive_ate_val, 'VND', signed=True)}/khách** do ưu tiên khách VIP. "
-                "CausalShield tự động đối chiếu và khử nhiễu từng khách trên các cột dữ liệu chuẩn hóa:"
+            t2_note = (
+                f"Đối chiếu {psum_t2['n_treated']} khách Nhận mã (T=1) với {psum_t2['n_control']} khách Nhóm đối chứng tự nhiên (T=0) "
+                f"trong {sme_source_label} để loại bỏ ảo giác BI trừ ngang ({_fmt_money(naive_ate_val, 'VND', signed=True)}/khách)."
             )
         else:
-            dataset_intro = (
-                "**① Dữ liệu Siêu thị & Nhóm Đối chứng Tự nhiên (`Dunnhumby` — 2.500 hộ, trong đó 1.367 hộ `T = 0` không được gửi mã):**\n"
-                "Bất kỳ doanh nghiệp nào cũng có sẵn nhóm khách không nhận mã ở đợt khuyến mãi trước. Thay vì trừ ngang kiểu BI thường (`Naive` bị ảo giác **+$454/hộ** do ưu tiên VIP), CausalShield đối chiếu từng hộ trên các cột dữ liệu gốc:"
+            t2_note = (
+                "Đối chiếu nhóm nhận chiến dịch (T=1) với 1.367 hộ Nhóm đối chứng tự nhiên không nhận mã (T=0) trong 2.500 hộ Dunnhumby "
+                "để bóc trần ảo giác BI trừ ngang (+$454.66/hộ do thiên lệch VIP)."
             )
-        st.info(
-            f"{dataset_intro}\n"
-            "- **Mã khách hàng ẩn danh (`household_key`)**\n"
-            "- **Mua lần cuối cách đây bao nhiêu ngày (`pre_recency_days`)**\n"
-            "- **Đã ghé mua bao nhiêu lần (`pre_frequency`)**\n"
-            "- **Tổng tiền đã chi trước chiến dịch (`pre_monetary`) + trung bình mỗi hóa đơn (`pre_avg_basket`)**\n"
-            "- **Trước đây từng nhận/dùng mã giảm giá mấy lần (`pre_prior_campaigns`, `pre_coupon_redemptions`)**\n"
-            "- **Chi nhánh hay mua (`primary_store_cluster`), độ tuổi / thu nhập nếu có (`age_desc`, `income_desc` — thiếu thì ghi `Unknown`)**\n"
-            "- **Và cột kết quả:** Sau ngày mở chiến dịch 1 tháng, người đó mua bao nhiêu tiền? (`outcome_sales`)."
+
+        st.markdown(
+            render_section_header_html("Phòng thí nghiệm Nhân quả — Khử nhiễu & Kiểm chứng 4 tầng", t2_note),
+            unsafe_allow_html=True,
         )
-        with st.expander("📋 Xem mẫu bảng dữ liệu thực tế của các khách hàng đã gắn chú thích từng cột"):
+        st.markdown(
+            render_field_legend_grid_html(
+                HOUSEHOLD_FIELD_GUIDE,
+                title="Chú thích trực tiếp từng cột dữ liệu khách hàng dùng trong mô hình nhân quả",
+            ),
+            unsafe_allow_html=True,
+        )
+
+        with st.expander("Xem mẫu bảng dữ liệu thực tế của từng khách hàng (10 dòng đầu)"):
             preview_cols = [
                 "customer_display_id",
                 "household_key",
@@ -783,21 +976,38 @@ def main() -> None:
                     "treated": st.column_config.NumberColumn("Nhận mã T=1 / Đối chứng T=0 (treated)"),
                     "pre_recency_days": st.column_config.NumberColumn("Mua cuối cách đây — ngày (pre_recency_days)"),
                     "pre_frequency": st.column_config.NumberColumn("Đã ghé mua — lần (pre_frequency)"),
-                    "pre_monetary": st.column_config.NumberColumn("Tổng tiền đã chi trước KM (pre_monetary)", format=preview_fmt),
+                    "pre_monetary": st.column_config.NumberColumn("Tổng chi trước KM (pre_monetary)", format=preview_fmt),
                     "pre_avg_basket": st.column_config.NumberColumn("Trung bình mỗi hóa đơn (pre_avg_basket)", format=preview_fmt),
-                    "pre_prior_campaigns": st.column_config.NumberColumn("Số đợt KM từng nhận (pre_prior_campaigns)"),
-                    "pre_coupon_redemptions": st.column_config.NumberColumn("Số lần dùng mã giảm giá (pre_coupon_redemptions)"),
+                    "pre_prior_campaigns": st.column_config.NumberColumn("Đợt KM từng nhận (pre_prior_campaigns)"),
+                    "pre_coupon_redemptions": st.column_config.NumberColumn("Số lần dùng mã (pre_coupon_redemptions)"),
                     "primary_store_cluster": st.column_config.TextColumn("Chi nhánh hay mua (primary_store_cluster)"),
                     "age_desc": st.column_config.TextColumn("Độ tuổi — thiếu ghi Unknown (age_desc)"),
                     "income_desc": st.column_config.TextColumn("Thu nhập — thiếu ghi Unknown (income_desc)"),
-                    "outcome_sales": st.column_config.NumberColumn("Kết quả chi tiêu sau 1 tháng (outcome_sales)", format=preview_fmt),
+                    "outcome_sales": st.column_config.NumberColumn("Chi tiêu sau 1 tháng (outcome_sales)", format=preview_fmt),
                 },
             )
-        st.plotly_chart(_render_dag_figure(dag_spec), width="stretch")
+
+        st.plotly_chart(_render_dag_figure(dag_spec), width="stretch", config=PLOTLY_CONFIG)
 
         col_a, col_b = st.columns(2)
         with col_a:
-            st.markdown("**1. Bóc trần 'Ảo giác BI': Trừ ngang bị nhiễu (Naive) vs. Đã Khử nhiễu (DML/CausalForest)**")
+            st.markdown(
+                render_section_header_html(
+                    "1. Bóc trần ảo giác BI: Naive (nhiễu) vs. Đã khử nhiễu (DML / CausalForest)",
+                    "Thanh đỏ phản ánh sai số cộng gộp sức mua tự nhiên của VIP; thanh xanh lục lam là tác động thật sau khử nhiễu.",
+                ),
+                unsafe_allow_html=True,
+            )
+            bar_colors = []
+            for m in ate_df["method"]:
+                if m == "Naive":
+                    bar_colors.append(PALETTE["danger"])
+                elif m == "CausalForestDML":
+                    bar_colors.append(PALETTE["accent"])
+                elif m == "LinearDML":
+                    bar_colors.append("#0D9488")
+                else:
+                    bar_colors.append("#CBD5E1")
             fig_ate = go.Figure()
             fig_ate.add_trace(
                 go.Bar(
@@ -808,48 +1018,95 @@ def main() -> None:
                         symmetric=False,
                         array=(ate_df["ci_upper"] - ate_df["ate"]).clip(lower=0),
                         arrayminus=(ate_df["ate"] - ate_df["ci_lower"]).clip(lower=0),
+                        color="#64748B",
+                        thickness=1.3,
                     ),
-                    marker_color=["#dc2626", "#64748b", "#f59e0b", "#3b82f6", "#0ea5e9", "#16a34a"][: len(ate_df)],
+                    marker_color=bar_colors,
                 )
             )
             ate_unit = "VNĐ/khách" if currency == "VND" else "$/hộ"
-            fig_ate.update_layout(yaxis_title=f"Ước lượng tác động trung bình ATE ({ate_unit})", height=390)
-            st.plotly_chart(fig_ate, width="stretch")
+            fig_ate.update_layout(yaxis_title=f"Tác động trung bình ATE ({ate_unit})")
+            style_plotly_fig(fig_ate, height=390, show_legend=False, margin_t=24)
+            st.plotly_chart(fig_ate, width="stretch", config=PLOTLY_CONFIG)
 
         with col_b:
-            st.markdown("**2. Bằng chứng Cân bằng 2 Nhóm Nhận mã & Đối chứng (`SMD < 0.10` = Chuẩn vàng)**")
+            st.markdown(
+                render_section_header_html(
+                    "2. Bằng chứng cân bằng 2 nhóm Nhận mã & Đối chứng (Chuẩn vàng SMD < 0.10)",
+                    "Sau khi gán trọng số nhân quả, mọi đặc trưng lịch sử mua của 2 nhóm hội tụ sát vạch 0.10.",
+                ),
+                unsafe_allow_html=True,
+            )
             bal_plot = bal_df.copy()
             bal_plot["feature_vi"] = bal_plot["feature"].astype(str).map(_format_feature_vi)
             fig_smd = go.Figure()
-            fig_smd.add_trace(go.Scatter(x=bal_plot["smd_before"], y=bal_plot["feature_vi"], mode="markers", name="Trước khử nhiễu (Thiên lệch nặng)", marker=dict(color="#dc2626", size=10)))
-            fig_smd.add_trace(go.Scatter(x=bal_plot["smd_after"], y=bal_plot["feature_vi"], mode="markers", name="Sau khử nhiễu CausalShield", marker=dict(color="#16a34a", size=10)))
-            fig_smd.add_vline(x=0.10, line_dash="dash", line_color="#64748b", annotation_text="Chuẩn cân bằng 0.10")
-            fig_smd.update_layout(xaxis_title="Độ lệch chuẩn hóa giữa 2 nhóm (SMD)", height=390)
-            st.plotly_chart(fig_smd, width="stretch")
+            fig_smd.add_trace(
+                go.Scatter(
+                    x=bal_plot["smd_before"],
+                    y=bal_plot["feature_vi"],
+                    mode="markers",
+                    name="Trước khử nhiễu (Thiên lệch)",
+                    marker=dict(color=PALETTE["danger"], size=9),
+                )
+            )
+            fig_smd.add_trace(
+                go.Scatter(
+                    x=bal_plot["smd_after"],
+                    y=bal_plot["feature_vi"],
+                    mode="markers",
+                    name="Sau khử nhiễu CausalShield",
+                    marker=dict(color=PALETTE["positive"], size=9),
+                )
+            )
+            fig_smd.add_vline(
+                x=0.10,
+                line_dash="dash",
+                line_color=PALETTE["neutral"],
+                annotation_text="Ngưỡng 0.10",
+                annotation_font_color=PALETTE["ink_muted"],
+            )
+            fig_smd.update_layout(xaxis_title="Độ lệch chuẩn hóa giữa 2 nhóm (SMD)")
+            style_plotly_fig(fig_smd, height=390, margin_t=36)
+            st.plotly_chart(fig_smd, width="stretch", config=PLOTLY_CONFIG)
 
         col_c, col_d = st.columns(2)
         with col_c:
-            st.markdown(f"**3. Độ chồng lấn Điểm xu hướng (Overlap: {diag['n_after_trim']}/{diag['n_total']} {unit_label} có đối chứng tương đương)**")
+            st.markdown(
+                render_section_header_html(
+                    f"3. Độ chồng lấn Điểm xu hướng (Overlap: {diag['n_after_trim']}/{diag['n_total']} {unit_label})",
+                    "Xác suất nhận chiến dịch P(T=1|Z) của 2 nhóm chồng lấn nhau đảm bảo tồn tại đối chứng tương đương.",
+                ),
+                unsafe_allow_html=True,
+            )
             fig_ov = go.Figure()
-            fig_ov.add_trace(go.Histogram(x=diag["propensity_treated"], name="Nhóm Nhận mã (T=1)", opacity=0.6, marker_color="#2563eb"))
-            fig_ov.add_trace(go.Histogram(x=diag["propensity_control"], name="Nhóm Đối chứng tự nhiên (T=0)", opacity=0.6, marker_color="#94a3b8"))
-            fig_ov.update_layout(barmode="overlay", xaxis_title="Xác suất được gửi chiến dịch P(T=1|Z)", height=290)
-            st.plotly_chart(fig_ov, width="stretch")
+            fig_ov.add_trace(go.Histogram(x=diag["propensity_treated"], name="Nhóm Nhận mã (T=1)", opacity=0.65, marker_color=PALETTE["accent"]))
+            fig_ov.add_trace(go.Histogram(x=diag["propensity_control"], name="Nhóm Đối chứng (T=0)", opacity=0.55, marker_color="#94A3B8"))
+            fig_ov.update_layout(barmode="overlay", xaxis_title="Xác suất nhận chiến dịch P(T=1|Z)")
+            style_plotly_fig(fig_ov, height=300, margin_t=36)
+            st.plotly_chart(fig_ov, width="stretch", config=PLOTLY_CONFIG)
 
         with col_d:
-            st.markdown("**4. Bộ 3 Kiểm định Phản chứng (Cố tình tráo dữ liệu rác xem mô hình có bị lừa không)**")
+            st.markdown(
+                render_section_header_html(
+                    "4. Bộ 3 Kiểm định Phản chứng DoWhy (Refutations)",
+                    "Cố tình tráo nhãn ngẫu nhiên (Placebo), thêm biến nhiễu giả và cắt 80% mẫu để kiểm tra mô hình có bị đánh lừa hay không.",
+                ),
+                unsafe_allow_html=True,
+            )
             st.dataframe(ref_df, width="stretch", hide_index=True)
-            with st.expander("Xem chi tiết thông số Doubly Robust Off-Policy Evaluation"):
+            with st.expander("Xem chi tiết thông số Doubly Robust Off-Policy Evaluation (OOF DR-OPE)"):
                 st.json(dr_ope)
 
         st.divider()
-        st.markdown("### ② Kiểm chứng Toán học trên Bộ Dữ liệu Chuẩn Hillstrom RCT (64.000 khách — Đã biết đáp án thật)")
-        st.info(
-            "**Ý nghĩa & Cấu trúc dữ liệu Hillstrom RCT (thước đo chuẩn quốc tế cố định để chứng minh độ chính xác thuật toán — doanh nghiệp SME không cần bộ này):**\n"
-            "Bộ dữ liệu thử nghiệm ngẫu nhiên có đối chứng (chia 50/50 từ đầu nên biết sẵn đáp án thật) gồm các cột cho từng khách hàng: "
-            "**lịch sử mua năm trước (`history`)**, **độ mới — mua lần cuối cách đây bao lâu (`recency`)**, **kênh mua (`channel`)**, "
-            "**vùng ở (`zip_code`)** và **cột kết quả: số tiền chi tiêu sau 2 tuần (`spend`)**."
+        st.markdown(
+            render_section_header_html(
+                "Kiểm chứng toán học trên bộ đối chứng ngẫu nhiên Hillstrom RCT (64.000 khách — Đã biết đáp án thật)",
+                "Thước đo chuẩn quốc tế cố định (chia ngẫu nhiên 50/50 từ đầu) dùng chứng minh khả năng khôi phục đáp án thật của thuật toán — doanh nghiệp SME không cần cung cấp bộ dữ liệu này.",
+            ),
+            unsafe_allow_html=True,
         )
+        st.markdown(render_inline_term_chips_html(HILLSTROM_FIELD_CHIPS), unsafe_allow_html=True)
+
         hc1, hc2 = st.columns(2)
         with hc1:
             st.dataframe(
@@ -858,16 +1115,16 @@ def main() -> None:
                 hide_index=True,
                 column_config={
                     "method": st.column_config.TextColumn("Phương pháp ước lượng"),
-                    "estimated_ate": st.column_config.NumberColumn("Tác động ước lượng trên tập nhiễu ($)", format="$%.4f"),
+                    "estimated_ate": st.column_config.NumberColumn("Ước lượng trên tập nhiễu ($)", format="$%.4f"),
                     "ground_truth_ate": st.column_config.NumberColumn("Đáp án thật RCT trên spend ($)", format="$%.4f"),
                     "abs_error_vs_rct": st.column_config.NumberColumn("Sai số tuyệt đối ($)", format="$%.4f"),
                     "bias_reduction_pct": st.column_config.NumberColumn("Tỷ lệ khử nhiễu (%)", format="%.2f%%"),
                 },
             )
             st.caption(
-                f"Đáp án thật trên tập đối chứng ngẫu nhiên độc lập (`n = {hill_metrics['n_rct_holdout']:,}`): "
-                f"**ATE = +${hill_metrics['ground_truth_ate']:.4f}** → `LinearDML` khôi phục lại **+${hill_rec.set_index('method').loc['LinearDML', 'estimated_ate']:.4f}** "
-                f"(khử tới **{hill_rec.set_index('method').loc['LinearDML', 'bias_reduction_pct']:.1f}%** sai lệch!)."
+                f"Đáp án thật trên tập đối chứng độc lập (n = {hill_metrics['n_rct_holdout']:,}): "
+                f"ATE = +${hill_metrics['ground_truth_ate']:.4f} → LinearDML khôi phục +${hill_rec.set_index('method').loc['LinearDML', 'estimated_ate']:.4f} "
+                f"(khử {hill_rec.set_index('method').loc['LinearDML', 'bias_reduction_pct']:.1f}% sai lệch)."
             )
         with hc2:
             fig_hill = px.line(
@@ -875,24 +1132,25 @@ def main() -> None:
                 x="pct_targeted",
                 y="cum_incremental_value",
                 color="strategy",
-                title="Đường cong Qini trên Tập Đối chứng Ngẫu nhiên Độc lập (Hillstrom Holdout)",
+                color_discrete_map=STRATEGY_COLORS,
+                title="Đường cong Qini trên Tập Đối chứng Độc lập (Hillstrom Holdout)",
                 labels={"pct_targeted": "% Khách hàng mục tiêu", "cum_incremental_value": "Doanh số tăng thêm tích lũy ($)"},
             )
-            fig_hill.update_layout(height=320)
-            st.plotly_chart(fig_hill, width="stretch")
+            style_plotly_fig(fig_hill, height=320)
+            st.plotly_chart(fig_hill, width="stretch", config=PLOTLY_CONFIG)
 
     # ------------------------------------------------------------------
     # TAB 3: FILTER-COUPLED WHAT-IF PROFIT OPTIMIZER
     # ------------------------------------------------------------------
     with tab3:
-        st.subheader("Đầu tư Đúng Khách & Giả lập Lợi nhuận What-If (Liên kết từ Tab 1)")
-        st.info(
-            "**Ý nghĩa 4 Nhóm khách hàng để Chủ Doanh nghiệp ra quyết định:**\n"
-            "- 🟢 **Persuadables (Nên tặng Voucher):** Chỉ mua thêm *nhờ* có khuyến mãi → **Tập trung ngân sách vào đây!**\n"
-            "- 🟡 **Sure Things (Khách VIP tự mua):** Không giảm giá họ vẫn mua đều → **Đừng tặng voucher kẻo mất không biên lợi nhuận** (đây là chỗ BI/RFM truyền thống hay đốt tiền nhất!).\n"
-            "- ⚪ **Lost Causes (Không phản hồi):** Tặng mã cũng không mua → **Không lãng phí ngân sách.**\n"
-            "- 🔴 **Sleeping Dogs (Phản tác dụng):** Nhắn tin khuyến mãi nhiều làm họ khó chịu và mua ít đi → **Tuyệt đối chặn gửi tin!**"
+        st.markdown(
+            render_section_header_html(
+                "Tối ưu ngân sách khuyến mãi & Giả lập lợi nhuận What-If",
+                "Kéo tham số chi phí voucher, biên lãi gộp và ngân sách để so sánh lợi nhuận ròng của CausalShield với cách tặng VIP truyền thống (RFM).",
+            ),
+            unsafe_allow_html=True,
         )
+
         clusters = ["ALL"] + sorted(hh_cate["primary_store_cluster"].astype(str).unique().tolist())
         depts = ["ALL"] + sorted(hh_cate["primary_department"].astype(str).unique().tolist())
         if cluster_state_key not in st.session_state or st.session_state[cluster_state_key] not in clusters:
@@ -901,8 +1159,18 @@ def main() -> None:
             st.session_state[dept_state_key] = "ALL"
 
         f1, f2, f3, f4, f5 = st.columns(5)
-        f_cluster = f1.selectbox("Lọc Chi nhánh / Cụm (từ Tab 1)", clusters, key=cluster_state_key)
-        f_dept = f2.selectbox("Lọc Ngành hàng", depts, key=dept_state_key)
+        f_cluster = f1.selectbox(
+            "Chi nhánh / Cụm (từ Tab 1)",
+            clusters,
+            key=cluster_state_key,
+            help="Lọc riêng một chi nhánh/cụm cửa hàng (có thể chuyển tự động từ điểm cảnh báo sụt giảm ở Tab 1).",
+        )
+        f_dept = f2.selectbox(
+            "Ngành hàng",
+            depts,
+            key=dept_state_key,
+            help="Lọc nhóm khách hàng có mức chi tiêu chính thuộc ngành hàng này.",
+        )
 
         cohort_mask = pd.Series(True, index=hh_cate.index)
         if f_cluster != "ALL":
@@ -915,20 +1183,71 @@ def main() -> None:
             default_vc = int(st.session_state.get("sme_voucher_vnd", 40_000))
             default_mg = int(st.session_state.get("sme_margin_pct", 35))
             campaign_cost = float(
-                f3.slider("Chi phí voucher/khách (VNĐ)", min_value=5_000, max_value=200_000, value=min(max(default_vc, 5_000), 200_000), step=5_000)
+                f3.slider(
+                    "Chi phí voucher/khách (VNĐ)",
+                    min_value=5_000,
+                    max_value=200_000,
+                    value=min(max(default_vc, 5_000), 200_000),
+                    step=5_000,
+                    help="Tổng chi phí phát hành 1 mã khuyến mãi + gửi tin cho 1 khách hàng.",
+                )
             )
-            margin_rate = float(f4.slider("Biên lãi gộp (%)", min_value=10, max_value=80, value=default_mg, step=5, key="tab3_margin_sme")) / 100.0
+            margin_rate = (
+                float(
+                    f4.slider(
+                        "Biên lãi gộp (%)",
+                        min_value=10,
+                        max_value=80,
+                        value=default_mg,
+                        step=5,
+                        key="tab3_margin_sme",
+                        help="Lợi nhuận ròng = Doanh số tăng thêm thật (CATE) × Biên lãi gộp − Chi phí voucher.",
+                    )
+                )
+                / 100.0
+            )
             max_b = max(float(cohort_size * campaign_cost), campaign_cost * 5.0)
             default_b = min(float(st.session_state.get("sme_budget_vnd", 3_000_000)), float(max_b))
             step_b = float(max(campaign_cost, 50_000.0))
             budget = float(
-                f5.slider("Ngân sách chiến dịch (VNĐ)", min_value=0.0, max_value=float(max_b), value=float(default_b), step=step_b)
+                f5.slider(
+                    "Ngân sách chiến dịch (VNĐ)",
+                    min_value=0.0,
+                    max_value=float(max_b),
+                    value=float(default_b),
+                    step=step_b,
+                    help="Hệ thống tự dừng cấp mã ngay khi khách kế tiếp không còn mang lại lãi ròng dương, dù ngân sách vẫn còn dư.",
+                )
             )
         else:
-            campaign_cost = f3.slider("Chi phí voucher/hộ ($)", min_value=1.0, max_value=25.0, value=5.0, step=1.0)
-            margin_rate = f4.slider("Biên lãi gộp (%)", min_value=10, max_value=60, value=30, step=5) / 100.0
+            campaign_cost = f3.slider(
+                "Chi phí voucher/hộ ($)",
+                min_value=1.0,
+                max_value=25.0,
+                value=5.0,
+                step=1.0,
+                help="Tổng chi phí phát hành 1 mã khuyến mãi + gửi tin cho 1 hộ gia đình.",
+            )
+            margin_rate = (
+                f4.slider(
+                    "Biên lãi gộp (%)",
+                    min_value=10,
+                    max_value=60,
+                    value=30,
+                    step=5,
+                    help="Lợi nhuận ròng = Doanh số tăng thêm thật (CATE) × Biên lãi gộp − Chi phí voucher.",
+                )
+                / 100.0
+            )
             max_b = max(float(cohort_size * campaign_cost), campaign_cost * 10.0)
-            budget = f5.slider("Ngân sách chiến dịch ($)", min_value=0.0, max_value=float(max_b), value=float(round(0.30 * max_b, 1)), step=float(campaign_cost))
+            budget = f5.slider(
+                "Ngân sách chiến dịch ($)",
+                min_value=0.0,
+                max_value=float(max_b),
+                value=float(round(0.30 * max_b, 1)),
+                step=float(campaign_cost),
+                help="Hệ thống tự dừng cấp mã ngay khi hộ kế tiếp không còn mang lại lãi ròng dương, dù ngân sách vẫn còn dư.",
+            )
 
         opt = optimize_promotion_budget(
             hh_cate,
@@ -943,12 +1262,25 @@ def main() -> None:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric(
             "Lãi ròng CausalShield",
-            _fmt_money(float(comp.loc["CausalShield", "net_incremental_profit"]), currency),
+            _fmt_money(float(comp.loc["CausalShield", "net_incremental_profit"]), currency, signed=True),
             delta=f"ROI {comp.loc['CausalShield', 'roi_pct']:.1f}%",
+            help="Chỉ tập trung ngân sách vào nhóm Persuadables có lãi ròng kỳ vọng dương.",
         )
-        m2.metric("Lãi ròng BI / RFM (Tặng VIP)", _fmt_money(float(comp.loc["RFM", "net_incremental_profit"]), currency))
-        m3.metric("Chênh lệch lợi nhuận vượt RFM", _fmt_money(float(comp.loc["CausalShield", "savings_vs_rfm"]), currency, signed=True))
-        m4.metric(f"Số {unit_label} phát mã / Tập lọc", f"{int(comp.loc['CausalShield', 'n_targeted'])} / {opt['n_cohort']}")
+        m2.metric(
+            "Lãi ròng BI / RFM (Tặng VIP)",
+            _fmt_money(float(comp.loc["RFM", "net_incremental_profit"]), currency, signed=True),
+            help="Cách truyền thống ưu tiên tặng khách chi tiêu cao nhất — thường rơi vào nhóm VIP tự mua (Sure Things) gây lỗ biên lãi.",
+        )
+        m3.metric(
+            "Chênh lệch vượt RFM",
+            _fmt_money(float(comp.loc["CausalShield", "savings_vs_rfm"]), currency, signed=True),
+            help="Khoản lợi nhuận ròng tăng thêm so với phương pháp xếp hạng RFM ở cùng mức ngân sách.",
+        )
+        m4.metric(
+            f"Số {unit_label} phát mã / Tập lọc",
+            f"{int(comp.loc['CausalShield', 'n_targeted'])} / {opt['n_cohort']}",
+            help="Số khách tối ưu nên gửi mã trong tập đang lọc.",
+        )
 
         p1, p2 = st.columns(2)
         with p1:
@@ -959,12 +1291,13 @@ def main() -> None:
                     x="pct_targeted",
                     y="net_incremental_profit",
                     color="strategy",
-                    title="Lợi nhuận Tăng thêm Ròng theo Tỷ lệ Khách hàng Nhận Voucher",
+                    color_discrete_map=STRATEGY_COLORS,
+                    title="Lợi nhuận Tăng thêm Ròng theo % Khách hàng Nhận Voucher",
                     labels={"pct_targeted": "% Khách hàng phát voucher", "net_incremental_profit": profit_axis},
                 )
-                fig_curve.add_hline(y=0, line_dash="dot", line_color="#64748b")
-                fig_curve.update_layout(height=340)
-                st.plotly_chart(fig_curve, width="stretch")
+                fig_curve.add_hline(y=0, line_dash="dot", line_color=PALETTE["neutral"])
+                style_plotly_fig(fig_curve, height=340)
+                st.plotly_chart(fig_curve, width="stretch", config=PLOTLY_CONFIG)
         with p2:
             seg_counts = opt["selected_households"]["uplift_segment"].value_counts().reset_index()
             seg_counts.columns = ["Nhóm hành vi nhân quả", "Số lượng"]
@@ -974,15 +1307,11 @@ def main() -> None:
                 y="Số lượng",
                 color="Nhóm hành vi nhân quả",
                 title="Phân bố 4 Nhóm Phản ứng Nhân quả trong Tập Đang Xem",
-                color_discrete_map={
-                    "Persuadables": "#16a34a",
-                    "Sure Things": "#f59e0b",
-                    "Lost Causes": "#94a3b8",
-                    "Sleeping Dogs": "#dc2626",
-                },
+                color_discrete_map=QUADRANT_COLORS,
             )
-            fig_seg.update_layout(height=340, showlegend=False)
-            st.plotly_chart(fig_seg, width="stretch")
+            style_plotly_fig(fig_seg, height=280, show_legend=False)
+            st.plotly_chart(fig_seg, width="stretch", config=PLOTLY_CONFIG)
+            st.markdown(render_quadrant_legend_html(), unsafe_allow_html=True)
 
         st.dataframe(opt["comparison"], width="stretch", hide_index=True)
 
@@ -990,7 +1319,13 @@ def main() -> None:
     # TAB 4: DATA ETHICS, FAIRNESS AUDIT & TRANSPARENCY
     # ------------------------------------------------------------------
     with tab4:
-        st.subheader("Kiểm toán Đạo đức Dữ liệu & Công bằng (Fairness Audit)")
+        st.markdown(
+            render_section_header_html(
+                "Kiểm toán Đạo đức Dữ liệu & Công bằng phân bổ khuyến mãi (Fairness Audit)",
+                "Kiểm tra chênh lệch tỷ lệ nhận ưu đãi theo quy tắc 4/5 (Disparate Impact ≥ 0.80) để phát hiện sớm thiên lệch thu nhập/độ tuổi và đảm bảo 100% không lộ PII.",
+            ),
+            unsafe_allow_html=True,
+        )
         audit = run_fairness_audit(opt["selected_households"], protected_cols=["age_desc", "income_desc"], min_group_size=5)
 
         e1, e2, e3 = st.columns(3)
@@ -999,35 +1334,55 @@ def main() -> None:
             "WARN": "CẢNH BÁO CHÊNH LỆCH (WARN)",
             "INSUFFICIENT_DATA": "KHÔNG ĐỦ DỮ LIỆU NHÂN KHẨU HỌC",
         }.get(audit["overall_status"], audit["overall_status"])
-        e1.metric("Trạng thái Công bằng (Quy tắc 4/5 ≥ 0.80)", status_label)
-        e2.metric(f"Số {unit_label} có tuổi/thu nhập được kiểm toán", f"{audit['n_audited']} / {audit['n_total']}")
-        e3.metric("Tỷ lệ thiếu tuổi/thu nhập (Công khai)", f"{audit['missing_demographics_pct']:.1f}%")
-
-        st.info(
-            "**Tại sao có cảnh báo này và ý nghĩa thực tế là gì?** Khi thuật toán chỉ tối ưu lợi nhuận thuần túy, nó có xu hướng ưu tiên tặng mã cho nhóm thu nhập cao (vì giỏ hàng của họ lớn hơn) và ít chọn nhóm thu nhập thấp/sinh viên hơn. "
-            "Tab Kiểm toán Đạo đức giúp doanh nghiệp **nhìn thấy ngay độ lệch này** để chủ động dành riêng chương trình ưu đãi bình đẳng cho nhóm thu nhập thấp hoặc khách hàng trẻ. "
-            "Nếu doanh nghiệp SME không thu thập tuổi/thu nhập trong file CSV (được gắn nhãn `Unknown`, 100% bảo mật PII), hệ thống sẽ tự động kiểm toán thêm **độ công bằng phân bổ ngân sách giữa các Chi nhánh & Ngành hàng** ngay bên dưới."
+        e1.metric(
+            "Trạng thái Công bằng (Quy tắc 4/5 ≥ 0.80)",
+            status_label,
+            help="Khi mô hình chỉ tối ưu lợi nhuận thuần túy, nó có thể ưu tiên nhóm thu nhập cao có giỏ hàng lớn. Cảnh báo WARN giúp doanh nghiệp chủ động tạo ưu đãi riêng cân bằng hơn.",
+        )
+        e2.metric(
+            f"Số {unit_label} có tuổi/thu nhập được kiểm toán",
+            f"{audit['n_audited']} / {audit['n_total']}",
+            help="Số lượng khách có khai báo độ tuổi hoặc thu nhập hợp lệ (khác Unknown) trong tập dữ liệu đang xem.",
+        )
+        e3.metric(
+            "Tỷ lệ thiếu tuổi/thu nhập (Unknown)",
+            f"{audit['missing_demographics_pct']:.1f}%",
+            help="Hệ thống luôn công khai tỷ lệ thiếu thông tin nhân khẩu học thay vì tự bịa hoặc loại bỏ khách hàng.",
         )
 
-        for col_name, label in [
-            ("age_desc", "Kiểm toán theo Độ tuổi nếu có (`age_desc` — thiếu thì ghi `Unknown`)"),
-            ("income_desc", "Kiểm toán theo Thu nhập nếu có (`income_desc` — thiếu thì ghi `Unknown`)"),
+        for col_name, title_txt, note_txt in [
+            (
+                "age_desc",
+                "Kiểm toán theo Độ tuổi nếu có (age_desc)",
+                "Nhóm không khai báo tuổi được giữ nguyên là Unknown và loại trừ khỏi mẫu tính chênh lệch.",
+            ),
+            (
+                "income_desc",
+                "Kiểm toán theo Thu nhập nếu có (income_desc)",
+                "Nhóm không khai báo thu nhập được giữ nguyên là Unknown để đảm bảo tính trung thực thống kê.",
+            ),
         ]:
             if col_name in audit["group_tables"] and not audit["group_tables"][col_name].empty:
-                st.markdown(f"**{label}**")
+                st.markdown(render_section_header_html(title_txt, note_txt), unsafe_allow_html=True)
                 st.dataframe(audit["group_tables"][col_name], width="stretch", hide_index=True)
 
         if is_sme_mode:
             st.divider()
-            st.markdown("#### 🏬 Kiểm toán Công bằng Phân bổ Khuyến mãi giữa các Chi nhánh & Ngành hàng SME")
+            st.markdown(
+                render_section_header_html(
+                    "Kiểm toán Công bằng Phân bổ Khuyến mãi giữa các Chi nhánh & Ngành hàng SME",
+                    "Hữu ích ngay cả khi doanh nghiệp không thu thập độ tuổi/thu nhập — đảm bảo không bỏ quên chi nhánh quy mô nhỏ.",
+                ),
+                unsafe_allow_html=True,
+            )
             branch_audit = run_fairness_audit(
                 opt["selected_households"],
                 protected_cols=["primary_store_cluster", "primary_department"],
                 min_group_size=3,
             )
             for col_name, label in [
-                ("primary_store_cluster", "Phân bổ theo Chi nhánh hay mua (`primary_store_cluster`)"),
-                ("primary_department", "Phân bổ theo Ngành hàng chính (`primary_department`)"),
+                ("primary_store_cluster", "Phân bổ theo Chi nhánh hay mua (primary_store_cluster)"),
+                ("primary_department", "Phân bổ theo Ngành hàng chính (primary_department)"),
             ]:
                 if col_name in branch_audit["group_tables"] and not branch_audit["group_tables"][col_name].empty:
                     st.markdown(f"**{label}**")
