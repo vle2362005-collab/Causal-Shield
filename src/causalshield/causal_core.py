@@ -12,7 +12,7 @@ from econml.dml import CausalForestDML, LinearDML
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import SplineTransformer, StandardScaler
 
 
 CONFOUNDER_COLS: list[str] = [
@@ -92,20 +92,49 @@ def _build_dot_graph(confounders: list[str]) -> tuple[str, dict[str, Any]]:
     return "\n".join(dot_lines), spec
 
 
+def _build_propensity_features(feat_df: pd.DataFrame) -> np.ndarray:
+    """Augment skewed positive RFM features with log1p transforms for accurate tail propensity balance."""
+    aug = feat_df.copy()
+    skew_cols = [
+        "pre_monetary",
+        "pre_frequency",
+        "pre_recency_days",
+        "pre_avg_basket",
+        "pre_coupon_redemptions",
+        "pre_prior_campaigns",
+    ]
+    for col in skew_cols:
+        if col in aug.columns:
+            aug[f"log1p_{col}"] = np.log1p(np.clip(aug[col].to_numpy(dtype=float), 0.0, None))
+    return aug.to_numpy(dtype=float)
+
+
 def _cross_fitted_propensity(
-    X: np.ndarray,
+    feat_df: pd.DataFrame,
     T: np.ndarray,
     random_state: int = 42,
 ) -> np.ndarray:
-    """Estimate out-of-fold propensity scores P(T=1|Z) using regularized LogisticRegression."""
+    """Estimate out-of-fold propensity scores P(T=1|Z) using log-spline regularized LogisticRegression."""
+    X_prop = _build_propensity_features(feat_df)
     min_arm = int(min(np.sum(T == 1), np.sum(T == 0)))
     n_splits = min(5, max(2, min_arm // 2)) if min_arm >= 4 else 2
+    use_splines = len(T) >= 200 and min_arm >= 30
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
     e_hat = np.zeros(len(T), dtype=float)
-    for tr_idx, va_idx in skf.split(X, T):
-        clf = make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state))
-        clf.fit(X[tr_idx], T[tr_idx])
-        e_hat[va_idx] = clf.predict_proba(X[va_idx])[:, 1]
+    for tr_idx, va_idx in skf.split(X_prop, T):
+        if use_splines:
+            clf = make_pipeline(
+                SplineTransformer(n_knots=4, degree=2),
+                StandardScaler(),
+                LogisticRegression(C=1.5, max_iter=1000, random_state=random_state),
+            )
+        else:
+            clf = make_pipeline(
+                StandardScaler(),
+                LogisticRegression(C=1.0, max_iter=1000, random_state=random_state),
+            )
+        clf.fit(X_prop[tr_idx], T[tr_idx])
+        e_hat[va_idx] = clf.predict_proba(X_prop[va_idx])[:, 1]
     return e_hat
 
 
@@ -170,10 +199,19 @@ def _dr_qini_score(dr_scores: np.ndarray, ranking_values: np.ndarray) -> float:
     return float(np.mean(cum_gain - random_line))
 
 
-def _segment_quadrants(cate: np.ndarray, baseline_pred: np.ndarray, y_std: float) -> np.ndarray:
-    """Classify households into the 4 Rubin causal uplift behavioral quadrants."""
-    pos_thresh = max(1.0, min(5.0, 0.05 * y_std))
-    neg_thresh = -pos_thresh
+def _segment_quadrants(
+    cate: np.ndarray,
+    baseline_pred: np.ndarray,
+    y_std: float,
+    breakeven_lift: float = 16.67,
+) -> np.ndarray:
+    """Classify households into the 4 Rubin causal uplift behavioral quadrants.
+
+    Scales threshold up to retail economic break-even (`$5.00 / 0.30 = $16.67`) on high-spend panels
+    so high-baseline shoppers with sub-breakeven lift are accurately classified as 'Sure Things'.
+    """
+    pos_thresh = max(1.0, min(breakeven_lift, 0.04 * y_std))
+    neg_thresh = -max(1.0, min(10.0, 0.03 * y_std))
     med_base = float(np.median(baseline_pred))
     return np.where(
         cate > pos_thresh,
@@ -264,7 +302,9 @@ def _cross_fitted_oof_dr_evaluation(
             dml_fold.fit(Y_tr, T_tr, X=X_tr)
             cate_oof[va_idx] = np.asarray(dml_fold.effect(X_va)).reshape(-1)
 
-    dr_scores = (mu1_oof - mu0_oof) + (T_ov * (Y_ov - mu1_oof) / e_ov) - ((1.0 - T_ov) * (Y_ov - mu0_oof) / (1.0 - e_ov))
+    # Crump et al. (2009) [0.10, 0.90] overlap clipping stabilizes out-of-fold AIPW/DR inverse weights
+    e_dr = np.clip(e_ov, 0.10, 0.90)
+    dr_scores = (mu1_oof - mu0_oof) + (T_ov * (Y_ov - mu1_oof) / e_dr) - ((1.0 - T_ov) * (Y_ov - mu0_oof) / (1.0 - e_dr))
     top_k = max(1, int(0.30 * n))
     idx_causal = np.argsort(-cate_oof)[:top_k]
     idx_rfm = np.argsort(-rfm_ov)[:top_k]
@@ -302,7 +342,7 @@ def run_causal_analysis(
     X_all = feat_df.to_numpy(dtype=float)
 
     lo, hi = propensity_bounds
-    e_raw = _cross_fitted_propensity(X_all, T_all, random_state=random_state)
+    e_raw = _cross_fitted_propensity(feat_df, T_all, random_state=random_state)
     in_overlap = (e_raw >= lo) & (e_raw <= hi)
     positivity_warning = False
 
@@ -392,8 +432,9 @@ def run_causal_analysis(
                 model_y=lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1),
                 model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state)),
                 discrete_treatment=True,
-                n_estimators=100,
-                min_samples_leaf=max(5, len(df_ov) // 40),
+                n_estimators=120,
+                max_depth=4,
+                min_samples_leaf=max(8, len(df_ov) // 25),
                 cv=cv_folds,
                 random_state=random_state,
             )

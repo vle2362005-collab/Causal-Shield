@@ -1,0 +1,24 @@
+{
+  "raw_file_counts": {
+    "transaction_data.csv": 2595732,
+    "product.csv": 92353,
+    "hh_demographic.csv": 801,
+    "campaign_table.csv": 7208,
+    "campaign_desc.csv": 30,
+    "coupon.csv": 124548,
+    "coupon_redempt.csv": 2318,
+    "causal_data.csv": 36786524
+  },
+  "total_raw_records": 39609514,
+  "target_campaign": 18,
+  "campaign_type": "TypeA",
+  "start_day": 587,
+  "end_day": 642,
+  "post_end_day": 670,
+  "n_store_clusters": 5,
+  "n_households": 2500,
+  "n_treated": 1133,
+  "n_control": 1367,
+  "n_with_demographics": 801,
+  "missing_demographics_pct": 67.96
+}

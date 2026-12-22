@@ -1,0 +1,27 @@
+{
+  "treatment_arm": "Mens E-Mail",
+  "bias_strength": 2.0,
+  "n_biased_train": 11138,
+  "n_rct_holdout": 21307,
+  "ground_truth_ate": 0.8875,
+  "naive_biased_ate": 1.1294,
+  "qini_causal": 1160.71,
+  "qini_rfm": 1193.67,
+  "qini_predictive": -739.48,
+  "auuc_causal": 10615.71,
+  "auuc_rfm": 10648.67,
+  "auuc_predictive": 8715.52,
+  "uplift_at_20_causal": 1.2016,
+  "uplift_at_30_causal": 1.1212,
+  "feature_names": [
+    "recency",
+    "history",
+    "mens",
+    "womens",
+    "newbie",
+    "zip_code_Surburban",
+    "zip_code_Urban",
+    "channel_Phone",
+    "channel_Web"
+  ]
+}

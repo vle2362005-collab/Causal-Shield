@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-22T07:46:16.220571+00:00",
+  "parquet_keys": [
+    "forecast_preds",
+    "shap_drivers",
+    "balance_table",
+    "ate_comparison",
+    "household_cate",
+    "refutations",
+    "hillstrom_recovery",
+    "hillstrom_curves"
+  ],
+  "json_keys": [
+    "etl_summary",
+    "forecast_metrics",
+    "dag_spec",
+    "diagnostics_summary",
+    "dr_ope_summary",
+    "hillstrom_metrics",
+    "default_fairness_summary"
+  ],
+  "total_size_mb": 0.3166,
+  "dataset_stats": {
+    "total_raw_records": 39609514,
+    "n_households": 2500,
+    "missing_demographics_pct": 67.96,
+    "target_campaign": 18
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "lgbm_wape": 0.1165,
+  "lgbm_smape": 0.191,
+  "naive_wape": 0.1016,
+  "naive_smape": 0.194,
+  "empirical_coverage": 0.8235,
+  "target_coverage": 0.9,
+  "conformal_q_hat": 1.4248,
+  "conformal_q_upper": 2.0192,
+  "cal_miscoverage_rate": 0.0784,
+  "false_alarm_rate": 0.0392,
+  "n_alerts": 19,
+  "n_alerted_series": 10,
+  "avg_lead_time_weeks": 3.2,
+  "train_end_week": 78,
+  "cal_end_week": 90
+}

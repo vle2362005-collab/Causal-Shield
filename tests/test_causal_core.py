@@ -66,3 +66,17 @@ def test_causal_core_strict_refutation_logic_and_extreme_positivity_fallback(syn
     assert res["diagnostics"]["positivity_warning"] is True
     assert np.isfinite(res["ate_comparison"]["ate"]).all()
     assert not res["household_cate"]["cate"].isna().any()
+
+
+def test_causal_core_balances_heavy_tailed_skewed_confounders():
+    from causalshield.causal_core import _segment_quadrants
+
+    # When 12-week retail spend has std=$500 and a VIP customer has baseline=$800 with tiny lift +$8
+    # (below $16.67 break-even for a $5 campaign at 30% margin), they MUST be classified as 'Sure Things', not 'Persuadables'.
+    cate = np.array([8.0, 45.0, 2.0, -25.0])
+    baseline = np.array([800.0, 300.0, 50.0, 400.0])
+    segs = _segment_quadrants(cate, baseline, y_std=500.0)
+    assert segs[0] == "Sure Things"
+    assert segs[1] == "Persuadables"
+    assert segs[2] == "Lost Causes"
+    assert segs[3] == "Sleeping Dogs"

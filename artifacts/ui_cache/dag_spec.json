@@ -1,0 +1,197 @@
+{
+  "nodes": [
+    "pre_recency_days",
+    "pre_frequency",
+    "pre_monetary",
+    "pre_avg_basket",
+    "pre_coupon_redemptions",
+    "pre_prior_campaigns",
+    "pre_display_exposure",
+    "pre_mailer_exposure",
+    "has_demographics",
+    "cluster_CLUSTER_2",
+    "cluster_CLUSTER_3",
+    "cluster_CLUSTER_4",
+    "age_45_54",
+    "age_Other",
+    "age_Unknown",
+    "income_50_74K",
+    "income_Other",
+    "income_Unknown",
+    "treated",
+    "outcome_sales"
+  ],
+  "edges": [
+    {
+      "source": "pre_recency_days",
+      "target": "treated"
+    },
+    {
+      "source": "pre_recency_days",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_frequency",
+      "target": "treated"
+    },
+    {
+      "source": "pre_frequency",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_monetary",
+      "target": "treated"
+    },
+    {
+      "source": "pre_monetary",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "treated"
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_coupon_redemptions",
+      "target": "treated"
+    },
+    {
+      "source": "pre_coupon_redemptions",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_prior_campaigns",
+      "target": "treated"
+    },
+    {
+      "source": "pre_prior_campaigns",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_display_exposure",
+      "target": "treated"
+    },
+    {
+      "source": "pre_display_exposure",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "pre_mailer_exposure",
+      "target": "treated"
+    },
+    {
+      "source": "pre_mailer_exposure",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "has_demographics",
+      "target": "treated"
+    },
+    {
+      "source": "has_demographics",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "cluster_CLUSTER_2",
+      "target": "treated"
+    },
+    {
+      "source": "cluster_CLUSTER_2",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "cluster_CLUSTER_3",
+      "target": "treated"
+    },
+    {
+      "source": "cluster_CLUSTER_3",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "cluster_CLUSTER_4",
+      "target": "treated"
+    },
+    {
+      "source": "cluster_CLUSTER_4",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "age_45_54",
+      "target": "treated"
+    },
+    {
+      "source": "age_45_54",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "age_Other",
+      "target": "treated"
+    },
+    {
+      "source": "age_Other",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "age_Unknown",
+      "target": "treated"
+    },
+    {
+      "source": "age_Unknown",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "income_50_74K",
+      "target": "treated"
+    },
+    {
+      "source": "income_50_74K",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "income_Other",
+      "target": "treated"
+    },
+    {
+      "source": "income_Other",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "income_Unknown",
+      "target": "treated"
+    },
+    {
+      "source": "income_Unknown",
+      "target": "outcome_sales"
+    },
+    {
+      "source": "treated",
+      "target": "outcome_sales"
+    }
+  ],
+  "confounders": [
+    "pre_recency_days",
+    "pre_frequency",
+    "pre_monetary",
+    "pre_avg_basket",
+    "pre_coupon_redemptions",
+    "pre_prior_campaigns",
+    "pre_display_exposure",
+    "pre_mailer_exposure",
+    "has_demographics",
+    "cluster_CLUSTER_2",
+    "cluster_CLUSTER_3",
+    "cluster_CLUSTER_4",
+    "age_45_54",
+    "age_Other",
+    "age_Unknown",
+    "income_50_74K",
+    "income_Other",
+    "income_Unknown"
+  ],
+  "treatment": "treated",
+  "outcome": "outcome_sales",
+  "backdoor_estimand": "Estimand type: EstimandType.NONPARAMETRIC_ATE\n\n### Estimand : 1\nEstimand name: backdoor\nEstimand expression:\n    d                                                                          ↪\n──────────(E[outcome_sales|pre_display_exposure,age_Other,pre_recency_days,pre ↪\nd[treated]                                                                     ↪\n\n↪                                                                              ↪\n↪ _frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTE ↪\n↪                                                                              ↪\n\n↪                                                                              ↪\n↪ R_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_ma ↪\n↪                                                                              ↪\n\n↪                                                                              ↪\n↪ iler_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age ↪\n↪                                                                              ↪\n\n↪           \n↪ _Unknown])\n↪           \nEstimand assumption 1, Unconfoundedness: If U→{treated} and U→outcome_sales then P(outcome_sales|treated,pre_display_exposure,age_Other,pre_recency_days,pre_frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTER_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_mailer_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age_Unknown,U) = P(outcome_sales|treated,pre_display_exposure,age_Other,pre_recency_days,pre_frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTER_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_mailer_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age_Unknown)\n\n### Estimand : 2\nEstimand name: iv\nNo such variable(s) found!\n\n### Estimand : 3\nEstimand name: frontdoor\nNo such variable(s) found!\n\n### Estimand : 4\nEstimand name: general_adjustment\nEstimand expression:\n    d                                                                          ↪\n──────────(E[outcome_sales|pre_display_exposure,age_Other,pre_recency_days,pre ↪\nd[treated]                                                                     ↪\n\n↪                                                                              ↪\n↪ _frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTE ↪\n↪                                                                              ↪\n\n↪                                                                              ↪\n↪ R_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_ma ↪\n↪                                                                              ↪\n\n↪                                                                              ↪\n↪ iler_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age ↪\n↪                                                                              ↪\n\n↪           \n↪ _Unknown])\n↪           \nEstimand assumption 1, Unconfoundedness: If U→{treated} and U→outcome_sales then P(outcome_sales|treated,pre_display_exposure,age_Other,pre_recency_days,pre_frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTER_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_mailer_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age_Unknown,U) = P(outcome_sales|treated,pre_display_exposure,age_Other,pre_recency_days,pre_frequency,pre_prior_campaigns,income_Other,cluster_CLUSTER_2,cluster_CLUSTER_3,pre_coupon_redemptions,age_45_54,cluster_CLUSTER_4,pre_avg_basket,pre_mailer_exposure,pre_monetary,income_Unknown,income_50_74K,has_demographics,age_Unknown)\n"
+}

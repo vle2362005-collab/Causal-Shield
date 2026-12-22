@@ -42,3 +42,35 @@ def test_forecasting_fills_zero_weeks_and_normalizes_shap_away_from_raw_scale(sy
     # Normalized-ratio model must not rely on raw series_train_mean as a SHAP feature
     assert "series_train_mean" not in set(res["shap_drivers"]["feature"])
     assert "cal_miscoverage_rate" in res["metrics"]
+
+
+def test_forecasting_locally_adaptive_conformal_isolates_noisy_small_series(synthetic_weekly_panel):
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(999)
+    # Add 2 tiny erratic niche series (>10% of calibration points spiking 4-5x) mimicking CHEF SHOPPE / RX
+    noisy_rows = []
+    for niche in ["NICHE_ERRATIC_A", "NICHE_ERRATIC_B"]:
+        for w in range(1, 61):
+            woy = ((w - 1) % 52) + 1
+            spike = 95.0 if (w % 3 == 0) else 2.0
+            noisy_rows.append(
+                {
+                    "week_no": w,
+                    "week_of_year": woy,
+                    "store_cluster": "CLUSTER_2",
+                    "department": niche,
+                    "sales_value": float(spike + rng.uniform(0.0, 3.0)),
+                    "quantity": 2,
+                    "active_households": 1,
+                    "display_rate": 0.0,
+                    "mailer_rate": 0.0,
+                }
+            )
+    panel = pd.concat([synthetic_weekly_panel, pd.DataFrame(noisy_rows)], ignore_index=True)
+    res = run_conformal_early_warning(panel, alpha=0.10, test_weeks=8, cal_weeks=10)
+    preds = res["predictions"]
+    grocery = preds[(preds["store_cluster"] == "CLUSTER_1") & (preds["department"] == "GROCERY")].tail(4)
+    assert (grocery["lower_bound"] > 450.0).all()
+    assert grocery["is_decline_alert"].sum() >= 3
