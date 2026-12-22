@@ -282,6 +282,48 @@ def test_streamlit_tab2_renders_causal_discovery_toggle_and_roles(
     assert len(at.info) == 0
 
 
+def test_streamlit_handles_stale_st_cache_data_missing_discovery_keys(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    """Reproduce Streamlit Cloud hot-reload bug where @st.cache_data served pre-git-pull cache after files updated on disk."""
+    import json
+    import time
+
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+
+    # Run 1: Prime Streamlit's @st.cache_data in-memory store
+    etl_path = cache_dir / "etl_summary.json"
+    etl_obj = json.loads(etl_path.read_text(encoding="utf-8"))
+    etl_obj["total_raw_records"] = 11111
+    etl_path.write_text(json.dumps(etl_obj), encoding="utf-8")
+
+    at1 = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at1.exception
+    assert any("11,111" in m.value for m in at1.sidebar.metric)
+
+    # Simulate `git pull` on Streamlit Cloud updating artifacts/ui_cache/ files & manifest.json on disk in same process
+    time.sleep(0.02)
+    etl_obj["total_raw_records"] = 99999
+    etl_path.write_text(json.dumps(etl_obj), encoding="utf-8")
+    manifest_path = cache_dir / "manifest.json"
+    manifest_path.write_text(manifest_path.read_text(encoding="utf-8"), encoding="utf-8")
+
+    at2 = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at2.exception
+    assert any("99,999" in m.value for m in at2.sidebar.metric), "@st.cache_data must invalidate when manifest.json mtime changes on disk"
+
+
+
+
 
 
 

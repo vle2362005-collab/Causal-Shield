@@ -60,6 +60,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from causalshield.cache_builder import load_ui_cache
+from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.fairness import run_fairness_audit
 from causalshield.optimizer import optimize_promotion_budget
@@ -89,13 +90,20 @@ st.set_page_config(
 )
 
 
+def _current_pkg_sig_hash() -> int:
+    pkg = sys.modules.get("causalshield")
+    return hash(getattr(pkg, "_CAUSALSHIELD_DISK_SIG", ()))
+
+
 @st.cache_data(show_spinner=False)
-def _load_cached_artifacts(cache_dir_str: str) -> dict:
+def _load_cached_artifacts(cache_dir_str: str, manifest_mtime_ns: int, pkg_sig_hash: int) -> dict:
+    _ = (manifest_mtime_ns, pkg_sig_hash)
     return load_ui_cache(Path(cache_dir_str))
 
 
 @st.cache_data(show_spinner=False)
-def _get_sample_sme_templates() -> tuple[pd.DataFrame, pd.DataFrame]:
+def _get_sample_sme_templates(pkg_sig_hash: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    _ = pkg_sig_hash
     return generate_sample_sme_csvs(n_customers=300, random_state=42)
 
 
@@ -107,7 +115,9 @@ def _compute_cached_sme_bundle(
     margin_rate: float,
     budget: float,
     anonymize_ids: bool,
+    pkg_sig_hash: int,
 ) -> dict:
+    _ = pkg_sig_hash
     return run_sme_full_bundle(
         invoices_df=invoices_df,
         campaign_df=campaign_df,
@@ -577,9 +587,13 @@ def _render_sme_tab(
 def main() -> None:
     st.markdown(get_custom_css(), unsafe_allow_html=True)
 
+    pkg_sig_hash = _current_pkg_sig_hash()
     cache_dir = _resolve_cache_dir()
+    manifest_file = cache_dir / "manifest.json"
     try:
-        data = _load_cached_artifacts(str(cache_dir))
+        if not manifest_file.is_file():
+            raise FileNotFoundError(str(manifest_file))
+        data = _load_cached_artifacts(str(cache_dir), manifest_file.stat().st_mtime_ns, pkg_sig_hash)
     except FileNotFoundError:
         st.warning(
             f"Chưa tìm thấy dữ liệu cache tại `{cache_dir}`. "
@@ -613,7 +627,7 @@ def main() -> None:
             st.session_state["_last_sme_upload_sig"] = upload_sig
             st.session_state["active_data_source"] = "sme"
 
-    sample_inv, sample_camp = _get_sample_sme_templates()
+    sample_inv, sample_camp = _get_sample_sme_templates(pkg_sig_hash)
     sme_inv_df, sme_camp_df, sme_source_label, sme_error = _resolve_sme_inputs_from_session(sample_inv, sample_camp)
     sme_bundle: dict | None = None
 
@@ -631,6 +645,7 @@ def main() -> None:
                     margin_rate=margin_rate_sme,
                     budget=budget_vnd,
                     anonymize_ids=anonymize_sme,
+                    pkg_sig_hash=pkg_sig_hash,
                 )
         except ValueError as exc:
             sme_error = f"Lỗi dữ liệu đầu vào: {exc}"
@@ -662,6 +677,7 @@ def main() -> None:
                 margin_rate=float(st.session_state.get("sme_margin_pct", 35)) / 100.0,
                 budget=float(st.session_state.get("sme_budget_vnd", 3_000_000)),
                 anonymize_ids=bool(st.session_state.get("sme_anonymize", True)),
+                pkg_sig_hash=pkg_sig_hash,
             )
 
         st.markdown('<div class="cs-sb-divider"></div><div class="cs-sb-kicker">Quy mô dữ liệu đang mở</div>', unsafe_allow_html=True)
@@ -691,9 +707,10 @@ def main() -> None:
         fc_preds = sme_bundle["forecast"]["predictions"] if fc_avail else pd.DataFrame()
         shap_df = sme_bundle["forecast"]["shap_drivers"] if fc_avail else pd.DataFrame()
         dag_spec = sme_bundle["causal"]["dag_spec"]
-        disc_spec = sme_bundle["causal"]["discovery"]["discovered_dag_spec"]
-        disc_roles = sme_bundle["causal"]["discovery"]["variable_roles"]
         hh_cate = sme_bundle["causal"]["household_cate"]
+        sme_disc = sme_bundle["causal"].get("discovery") or discover_temporal_dag(hh_cate)
+        disc_spec = sme_disc["discovered_dag_spec"]
+        disc_roles = sme_disc["variable_roles"]
         ate_df = sme_bundle["causal"]["ate_comparison"]
         bal_df = sme_bundle["causal"]["diagnostics"]["balance_table"]
         ref_df = sme_bundle["causal"]["refutations"]
@@ -709,9 +726,14 @@ def main() -> None:
         fc_preds = data["forecast_preds"]
         shap_df = data["shap_drivers"]
         dag_spec = data["dag_spec"]
-        disc_spec = data["discovered_dag_spec"]
-        disc_roles = data["discovery_roles"]
         hh_cate = data["household_cate"]
+        if "discovered_dag_spec" in data and "discovery_roles" in data:
+            disc_spec = data["discovered_dag_spec"]
+            disc_roles = data["discovery_roles"]
+        else:
+            bench_disc = discover_temporal_dag(hh_cate)
+            disc_spec = bench_disc["discovered_dag_spec"]
+            disc_roles = bench_disc["variable_roles"]
         ate_df = data["ate_comparison"]
         bal_df = data["balance_table"]
         ref_df = data["refutations"]
