@@ -59,7 +59,7 @@ def get_custom_css() -> str:
     """Return scoped Clean Light Editorial CSS for Streamlit."""
     return f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap');
 
 :root {{
     --cs-canvas: {PALETTE['canvas']};
@@ -74,6 +74,7 @@ def get_custom_css() -> str:
     --cs-positive: {PALETTE['positive']};
     --cs-danger: {PALETTE['danger']};
     --cs-caution: {PALETTE['caution']};
+    --cs-font-display: 'Montserrat', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
     --cs-font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --cs-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }}
@@ -268,19 +269,24 @@ div[data-testid="stExpander"] {{
     border-bottom: 1px solid var(--cs-border);
 }}
 .cs-brand-title {{
-    font-size: 1.55rem;
-    font-weight: 700;
+    font-family: var(--cs-font-display) !important;
+    font-size: 2.0rem;
+    font-weight: 800;
     letter-spacing: -0.03em;
     color: var(--cs-ink);
-    line-height: 1.2;
+    line-height: 1.15;
     margin: 0;
 }}
 .cs-brand-sub {{
-    font-size: 0.88rem;
-    color: var(--cs-secondary);
-    margin: 0.25rem 0 0 0;
-    max-width: 68ch;
+    font-family: var(--cs-font-display) !important;
+    font-size: 1.18rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: #1F2937;
+    margin: 0.42rem 0 0 0;
+    max-width: 78ch;
     line-height: 1.45;
+    text-wrap: balance;
 }}
 .cs-source-pill {{
     display: inline-flex;

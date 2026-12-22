@@ -40,9 +40,11 @@ def test_ui_theme_exports_tokens_css_plotly_styler_and_escapes_html():
 
     css = get_custom_css()
     assert "Be Vietnam Pro" in css
+    assert "Montserrat" in css
     assert "JetBrains Mono" in css
     assert "tabular-nums" in css
     assert "#0F766E" in css
+    assert "--cs-font-display" in css
 
     fig = style_plotly_fig(go.Figure(), height=320)
     assert fig.layout.paper_bgcolor == "#FFFFFF"
