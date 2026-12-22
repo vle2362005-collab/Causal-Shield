@@ -1,9 +1,9 @@
 {
   "evaluation_mode": "out_of_fold_cross_fitted",
   "cv_folds": 3,
-  "qini_causal_dr": -22443.066,
-  "qini_rfm_dr": 8884.3976,
-  "qini_predictive_dr": 14975.4269,
+  "qini_causal_dr": -22443.0655,
+  "qini_rfm_dr": 8884.4321,
+  "qini_predictive_dr": 14975.4271,
   "top30_dr_avg_lift_causal": 8.789,
   "top30_dr_avg_lift_rfm": 8.0618,
   "top30_dr_avg_lift_predictive": 9.005,

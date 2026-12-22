@@ -15,10 +15,10 @@
 | Tiêu chí Bảng C | Cách CausalShield đáp ứng |
 |---|---|
 | **Làm sạch & tích hợp Big Data** | Xử lý out-of-core >39,4 triệu bản ghi liên kết 8 bảng (*Dunnhumby Complete Journey*) bằng DuckDB thành Parquet gọn nhẹ. |
-| **Phân tích thống kê, hành vi & xu hướng** | Ứng dụng Suy luận Nhân quả (`do-calculus`, `Deconfounding`, `CATE`) phân loại 4 nhóm hành vi (*Persuadables, Sure Things, Lost Causes, Sleeping Dogs*). |
+| **Phân tích thống kê, hành vi & xu hướng** | Ứng dụng trọn bộ **Khám phá Nhân quả (Temporal PC + GES BIC)** & **Suy luận Nhân quả (`do-calculus`, `Deconfounding`, `CATE`)** phân loại 4 nhóm hành vi (*Persuadables, Sure Things, Lost Causes, Sleeping Dogs*). |
 | **Mô hình dự báo & Phát hiện bất thường** | LightGBM chuẩn hóa theo nền + **Split Conformal Prediction** (bảo chứng độ phủ $1-\alpha$) phát hiện sớm sụt giảm kèm SHAP nguyên nhân gốc. |
 | **Tối ưu hóa vận hành & Hỗ trợ ra quyết định** | Bộ tối ưu phân bổ ngân sách khuyến mãi có ràng buộc (*Filter-Coupled What-If Profit Optimizer*) quy đổi thẳng ra lợi nhuận ròng & ROI. |
-| **Trực quan hóa phục vụ quản trị** | Dashboard tương tác 4 tab bằng Streamlit + Plotly, tách tính toán offline nên phản hồi tức thì. |
+| **Trực quan hóa phục vụ quản trị** | Giao diện **Clean Light Editorial 5 Tab** bằng Streamlit + Plotly, tích hợp trạm nạp CSV KiotViet/Sapo (VNĐ) đồng bộ trực tiếp toàn bộ Tab 1–5. |
 | **Phương pháp luận chặt, minh bạch & Đạo đức dữ liệu** | Hệ thống kiểm chứng 4 tầng (Hillstrom RCT ground truth, Overlap/SMD < 0.1, 3 Refutation Tests, OOF DR-OPE), 100% không PII, tích hợp *Fairness Audit (Disparate Impact $\ge 0.80$)* và *Model Card*. |
 
 ---
@@ -62,7 +62,8 @@ flowchart TD
    - Điền đủ lưới tuần liên tục (không bỏ sót tuần doanh số = 0).
    - Chia tuyến tính `Train → Calibration → Test`, dự báo tỷ lệ chuẩn hóa theo nền (`sales_value / series_train_mean`) bằng **LightGBM** (so sánh với **Seasonal Naive `lag_52`**).
    - Tính khoảng tin cậy **Split Conformal Prediction** (mục tiêu độ phủ $1 - \alpha = 90\%$) để cảnh báo sớm điểm rơi thủng cận dưới và dùng **TreeSHAP** giải thích trực tiếp yếu tố kéo tụt nhu cầu so với nền.
-3. **Tầng 3 — Lõi Suy luận Nhân quả & Kiểm chứng 4 tầng (`causal_core.py`, `hillstrom_bench.py`):**
+3. **Tầng 3 — Khám phá Nhân quả (Causal Discovery) + Lõi Suy luận Nhân quả & Kiểm chứng (`causal_discovery.py`, `causal_core.py`, `hillstrom_bench.py`):**
+   - **Giải bài toán ngược (Temporal-Constrained Causal Discovery):** Kết hợp **Bất đối xứng Thời gian (`Z → T → Y`)**, **Tìm kiếm Tham lam tối ưu BIC (`GES` / Nguyên lý Occam)** và **Kiểm định Độc lập có Điều kiện (`PC Fisher-z`, $p < 0.05$)** để tự động tinh gọn cấu trúc đồ thị từ dữ liệu (giữ `34 / 103` cạnh thực chất trên Dunnhumby, chỉ rõ 3 `True Confounders` là `pre_monetary`, `pre_avg_basket`, `has_demographics`), đồng thời tránh bẫy đảo ngược mũi tên của **LiNGAM** trên biến can thiệp nhị phân `treated`.
    - Áp dụng trọn vẹn **3 món quà của Suy luận Nhân quả**: (1) Toán tử `do(T)` & `DoWhy` Back-door DAG; (2) Khử yếu tố gây nhiễu đa chiều (`IPW`, `Double Machine Learning` kèm kiểm tra *Overlap/Positivity* và *Covariate Balance SMD < 0.10*); (3) Ước lượng tác động cá thể hóa **CATE $\tau(x)$** (`LinearDML`, `CausalForestDML` từ `EconML`) phân loại 4 nhóm hành vi (*Persuadables, Sure Things, Lost Causes, Sleeping Dogs*).
    - **Hệ thống kiểm chứng 4 tầng chống đánh giá vòng vo:**
      1. Chứng minh khôi phục đáp án thật (*Ground-Truth ATE & Qini*) trên **Hillstrom RCT** sau khi cố ý tiêm thiên lệch chọn mẫu.
@@ -110,10 +111,13 @@ causalshield/
 │   ├── data_check.py                  # Kiểm tra schema 8 CSV Dunnhumby (all_varchar=true) & tải Hillstrom RCT
 │   ├── etl.py                         # [Tầng 1] DuckDB out-of-core ETL -> weekly_panel & household_panel Parquet
 │   ├── forecasting.py                 # [Tầng 2] LightGBM chuẩn hóa + Split Conformal Early-Warning + SHAP
+│   ├── causal_discovery.py            # [Tầng 3.0] Khám phá nhân quả có ràng buộc thời gian (Time Asymmetry + PC + GES BIC)
 │   ├── causal_core.py                 # [Tầng 3A] DoWhy DAG, Overlap/SMD, EconML DML/CausalForest, Refutation, OOF DR-OPE
 │   ├── hillstrom_bench.py             # [Tầng 3B] Thực nghiệm khôi phục thiên lệch trên Hillstrom RCT (64K dòng)
 │   ├── optimizer.py                   # [Tầng 4A] Bộ tối ưu ngân sách What-If (Filter-Coupled: Causal vs RFM/ML/Random)
 │   ├── fairness.py                    # [Tầng 4B] Kiểm toán công bằng Disparate Impact (>= 0.80) trên nhóm có nhân khẩu học
+│   ├── sme_adapter.py                 # Bộ chuyển đổi CSV POS/CRM (KiotViet/Sapo VNĐ), tách đối chứng tự nhiên & ẩn danh SHA-256
+│   ├── ui_theme.py                    # Hệ thống thiết kế Clean Light Editorial (CSS, Montserrat/Be Vietnam Pro, Plotly theme)
 │   └── cache_builder.py               # Điều phối pipeline end-to-end & đóng gói UI cache Parquet/JSON (< 50 MB)
 │
 ├── scripts/                           # [CLI VẬN HÀNH OFFLINE]

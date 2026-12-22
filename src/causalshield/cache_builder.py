@@ -9,6 +9,7 @@ from typing import Any
 import pandas as pd
 
 from causalshield.causal_core import run_causal_analysis
+from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.data_check import ensure_hillstrom_csv
 from causalshield.etl import build_dunnhumby_panels
@@ -26,6 +27,7 @@ PARQUET_KEYS: tuple[str, ...] = (
     "ate_comparison",
     "household_cate",
     "refutations",
+    "discovery_roles",
     "hillstrom_recovery",
     "hillstrom_curves",
 )
@@ -34,6 +36,7 @@ JSON_KEYS: tuple[str, ...] = (
     "etl_summary",
     "forecast_metrics",
     "dag_spec",
+    "discovered_dag_spec",
     "diagnostics_summary",
     "dr_ope_summary",
     "hillstrom_metrics",
@@ -96,6 +99,12 @@ def load_ui_cache(cache_dir: Path) -> dict[str, Any]:
 
     for key in manifest.get("json_keys", JSON_KEYS):
         result[key] = json.loads((cache_dir / f"{key}.json").read_text(encoding="utf-8"))
+
+    # Backward-compatible fallback for older cache folders created before Causal Discovery was added
+    if "discovered_dag_spec" not in result or "discovery_roles" not in result:
+        disc = discover_temporal_dag(result["household_cate"])
+        result["discovered_dag_spec"] = disc["discovered_dag_spec"]
+        result["discovery_roles"] = disc["variable_roles"]
 
     return result
 
@@ -172,6 +181,8 @@ def run_full_pipeline(
         "forecast_metrics": fc_res["metrics"],
         "shap_drivers": fc_res["shap_drivers"],
         "dag_spec": causal_res["dag_spec"],
+        "discovered_dag_spec": causal_res["discovery"]["discovered_dag_spec"],
+        "discovery_roles": causal_res["discovery"]["variable_roles"],
         "diagnostics_summary": diagnostics_summary,
         "balance_table": causal_res["diagnostics"]["balance_table"],
         "ate_comparison": causal_res["ate_comparison"],

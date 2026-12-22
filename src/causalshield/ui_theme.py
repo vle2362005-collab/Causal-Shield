@@ -624,6 +624,59 @@ div[data-testid="stExpander"] {{
     background: var(--cs-border);
     margin: 0.9rem 0;
 }}
+
+/* Causal Discovery Summary Strip (Tab 2) */
+.cs-disc-strip {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 10px;
+    padding: 0.85rem 1.05rem;
+    margin: 0.35rem 0 0.75rem 0;
+}}
+.cs-disc-cards {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+}}
+@media (max-width: 900px) {{
+    .cs-disc-cards {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-disc-item {{
+    padding-right: 0.6rem;
+    border-right: 1px solid #F1F5F9;
+}}
+.cs-disc-item:last-child {{
+    border-right: none;
+    padding-right: 0;
+}}
+.cs-disc-kicker {{
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--cs-muted);
+    margin-bottom: 0.18rem;
+}}
+.cs-disc-val {{
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: var(--cs-ink);
+    font-variant-numeric: tabular-nums;
+}}
+.cs-disc-sub {{
+    font-size: 0.77rem;
+    color: var(--cs-secondary);
+    margin-top: 0.14rem;
+    line-height: 1.35;
+}}
+.cs-disc-note {{
+    margin-top: 0.65rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed #E5E7EB;
+    font-size: 0.77rem;
+    color: var(--cs-secondary);
+    line-height: 1.45;
+}}
 </style>
 """
 
@@ -808,3 +861,23 @@ def render_sme_steps_html() -> str:
             "</div>"
         )
     return f'<div class="cs-steps-grid">{"".join(cards)}</div>'
+
+
+def render_discovery_strip_html(cards: list[dict[str, str]], method_note: str) -> str:
+    """Render compact 3-column Causal Discovery summary & LiNGAM methodological safeguard note."""
+    items = []
+    for c in cards:
+        items.append(
+            '<div class="cs-disc-item">'
+            f'<div class="cs-disc-kicker">{html.escape(c.get("label", ""))}</div>'
+            f'<div class="cs-disc-val">{html.escape(c.get("value", ""))}</div>'
+            f'<div class="cs-disc-sub">{html.escape(c.get("sub", ""))}</div>'
+            "</div>"
+        )
+    return (
+        '<div class="cs-disc-strip">'
+        f'<div class="cs-disc-cards">{"".join(items)}</div>'
+        f'<div class="cs-disc-note">{html.escape(method_note)}</div>'
+        "</div>"
+    )
+

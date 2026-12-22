@@ -242,5 +242,46 @@ def test_streamlit_minimalist_light_redesign_has_zero_info_boxes_and_executive_s
     assert "đ" in all_md_sme
 
 
+def test_streamlit_tab2_renders_causal_discovery_toggle_and_roles(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+
+    assert not at.exception
+    assert len(at.info) == 0
+
+    dag_radios = [r for r in at.radio if r.key == "dag_view_mode"]
+    assert len(dag_radios) == 1
+    assert at.session_state["dag_view_mode"] == "discovered"
+
+    all_md = "\n".join(m.value for m in at.markdown)
+    assert "cs-disc-strip" in all_md
+    assert "LiNGAM" in all_md
+
+    # Toggle to Conservative Full Back-door DAG and verify clean render
+    at = dag_radios[0].set_value("full").run(timeout=45)
+    assert not at.exception
+    assert at.session_state["dag_view_mode"] == "full"
+
+    # Switch back to discovered and activate SME mode to confirm live SME Causal Discovery works cleanly
+    dag_radios = [r for r in at.radio if r.key == "dag_view_mode"]
+    at = dag_radios[0].set_value("discovered").run(timeout=45)
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=60)
+    assert not at.exception
+    assert len(at.info) == 0
+
+
+
 
 

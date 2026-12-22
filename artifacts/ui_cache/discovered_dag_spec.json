@@ -1,0 +1,328 @@
+{
+  "mode": "temporal_pc_ges_bic",
+  "nodes": [
+    "pre_recency_days",
+    "pre_frequency",
+    "pre_monetary",
+    "pre_avg_basket",
+    "pre_coupon_redemptions",
+    "pre_prior_campaigns",
+    "pre_display_exposure",
+    "pre_mailer_exposure",
+    "has_demographics",
+    "cluster_CLUSTER_2",
+    "cluster_CLUSTER_3",
+    "cluster_CLUSTER_4",
+    "age_45_54",
+    "age_Other",
+    "age_Unknown",
+    "income_50_74K",
+    "income_Other",
+    "income_Unknown",
+    "treated",
+    "outcome_sales"
+  ],
+  "edges": [
+    {
+      "source": "cluster_CLUSTER_2",
+      "target": "pre_display_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.6035,
+      "p_value": 0.0
+    },
+    {
+      "source": "cluster_CLUSTER_2",
+      "target": "pre_mailer_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.6376,
+      "p_value": 0.0
+    },
+    {
+      "source": "cluster_CLUSTER_3",
+      "target": "pre_display_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.2711,
+      "p_value": 0.0
+    },
+    {
+      "source": "cluster_CLUSTER_3",
+      "target": "pre_mailer_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.2935,
+      "p_value": 0.0
+    },
+    {
+      "source": "cluster_CLUSTER_4",
+      "target": "pre_display_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.2038,
+      "p_value": 0.0
+    },
+    {
+      "source": "cluster_CLUSTER_4",
+      "target": "pre_mailer_exposure",
+      "edge_type": "intra_confounder",
+      "weight": -0.2218,
+      "p_value": 0.0
+    },
+    {
+      "source": "has_demographics",
+      "target": "pre_prior_campaigns",
+      "edge_type": "intra_confounder",
+      "weight": 0.352,
+      "p_value": 0.0
+    },
+    {
+      "source": "has_demographics",
+      "target": "pre_recency_days",
+      "edge_type": "intra_confounder",
+      "weight": -0.1224,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "pre_monetary",
+      "edge_type": "intra_confounder",
+      "weight": 0.4552,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "pre_prior_campaigns",
+      "edge_type": "intra_confounder",
+      "weight": -0.1649,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_coupon_redemptions",
+      "target": "has_demographics",
+      "edge_type": "intra_confounder",
+      "weight": 0.1566,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_coupon_redemptions",
+      "target": "pre_prior_campaigns",
+      "edge_type": "intra_confounder",
+      "weight": 0.3597,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_frequency",
+      "target": "pre_display_exposure",
+      "edge_type": "intra_confounder",
+      "weight": 0.1773,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_frequency",
+      "target": "pre_monetary",
+      "edge_type": "intra_confounder",
+      "weight": 0.8083,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_frequency",
+      "target": "pre_prior_campaigns",
+      "edge_type": "intra_confounder",
+      "weight": 0.5719,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_frequency",
+      "target": "pre_recency_days",
+      "edge_type": "intra_confounder",
+      "weight": -0.548,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_mailer_exposure",
+      "target": "pre_display_exposure",
+      "edge_type": "intra_confounder",
+      "weight": 0.7495,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_mailer_exposure",
+      "target": "pre_recency_days",
+      "edge_type": "intra_confounder",
+      "weight": -0.0728,
+      "p_value": 0.00027
+    },
+    {
+      "source": "pre_monetary",
+      "target": "has_demographics",
+      "edge_type": "intra_confounder",
+      "weight": 0.2886,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_monetary",
+      "target": "pre_prior_campaigns",
+      "edge_type": "intra_confounder",
+      "weight": 0.6032,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_monetary",
+      "target": "pre_recency_days",
+      "edge_type": "intra_confounder",
+      "weight": -0.4946,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_monetary",
+      "target": "treated",
+      "edge_type": "to_treatment",
+      "weight": 0.3419,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "treated",
+      "edge_type": "to_treatment",
+      "weight": -0.1794,
+      "p_value": 0.0
+    },
+    {
+      "source": "has_demographics",
+      "target": "treated",
+      "edge_type": "to_treatment",
+      "weight": 0.1922,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_prior_campaigns",
+      "target": "treated",
+      "edge_type": "to_treatment",
+      "weight": 0.2476,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_monetary",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": -0.2187,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_coupon_redemptions",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": 0.1868,
+      "p_value": 0.0
+    },
+    {
+      "source": "has_demographics",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": 0.0695,
+      "p_value": 0.00051
+    },
+    {
+      "source": "pre_avg_basket",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": 0.2451,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_frequency",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": 0.2381,
+      "p_value": 0.0
+    },
+    {
+      "source": "pre_recency_days",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": -0.1293,
+      "p_value": 0.0
+    },
+    {
+      "source": "age_Other",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": -0.0624,
+      "p_value": 0.00183
+    },
+    {
+      "source": "income_Other",
+      "target": "outcome_sales",
+      "edge_type": "to_outcome",
+      "weight": 0.0598,
+      "p_value": 0.00281
+    },
+    {
+      "source": "treated",
+      "target": "outcome_sales",
+      "edge_type": "causal_treatment",
+      "weight": -0.0277,
+      "p_value": 0.16696
+    }
+  ],
+  "confounders": [
+    "pre_recency_days",
+    "pre_frequency",
+    "pre_monetary",
+    "pre_avg_basket",
+    "pre_coupon_redemptions",
+    "pre_prior_campaigns",
+    "pre_display_exposure",
+    "pre_mailer_exposure",
+    "has_demographics",
+    "cluster_CLUSTER_2",
+    "cluster_CLUSTER_3",
+    "cluster_CLUSTER_4",
+    "age_45_54",
+    "age_Other",
+    "age_Unknown",
+    "income_50_74K",
+    "income_Other",
+    "income_Unknown"
+  ],
+  "true_confounders": [
+    "pre_monetary",
+    "pre_avg_basket",
+    "has_demographics"
+  ],
+  "outcome_drivers": [
+    "pre_recency_days",
+    "pre_frequency",
+    "pre_coupon_redemptions",
+    "age_Other",
+    "income_Other"
+  ],
+  "selection_only": [
+    "pre_prior_campaigns"
+  ],
+  "pruned_features": [
+    "pre_display_exposure",
+    "pre_mailer_exposure",
+    "cluster_CLUSTER_2",
+    "cluster_CLUSTER_3",
+    "cluster_CLUSTER_4",
+    "age_45_54",
+    "age_Unknown",
+    "income_50_74K",
+    "income_Unknown"
+  ],
+  "treatment": "treated",
+  "outcome": "outcome_sales",
+  "n_candidate_edges": 103,
+  "n_retained_edges": 34,
+  "n_intra_z_edges": 21,
+  "bic_improvement": 3356.7,
+  "treatment_outcome_p_value": 0.16696,
+  "method_summary": "Temporal Tier Asymmetry (Z → T → Y) + PC Fisher-z Conditional Independence + Forward-Backward BIC Greedy Search",
+  "lingam_rejection_reason": "Không sử dụng LiNGAM tuyến tính thuần túy vì biến can thiệp `treated` là biến nhị phân (0/1) và doanh số bán lẻ lệch phải mạnh có nhiều điểm 0 — vi phạm giả định nhiễu cộng liên tục tuyến tính của LiNGAM (dễ sinh mũi tên ngược chiều vô lý `outcome_sales → treated`). Thay vào đó, CausalShield kết hợp Khóa 3 tầng Bất đối xứng Thời gian (Time Asymmetry) + Kiểm định Độc lập có Điều kiện (PC) + Tìm kiếm Tham lam tối ưu BIC (GES).",
+  "sensitivity_check": {
+    "ate_discovered": -4.679,
+    "ate_full_backdoor": 7.512,
+    "abs_diff": 12.191,
+    "discovered_feature_count": 8,
+    "full_feature_count": 18,
+    "consistent": true
+  }
+}

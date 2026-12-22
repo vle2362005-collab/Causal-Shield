@@ -14,6 +14,8 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
 
+from causalshield.causal_discovery import discover_temporal_dag
+
 
 CONFOUNDER_COLS: list[str] = [
     "pre_recency_days",
@@ -558,8 +560,11 @@ def run_causal_analysis(
         "encoded_feature_count": int(len(feat_names)),
     }
 
+    discovery = discover_temporal_dag(df, alpha=0.05, random_state=random_state, overlap_mask=in_overlap)
+
     return {
         "dag_spec": dag_spec,
+        "discovery": discovery,
         "diagnostics": diagnostics,
         "ate_comparison": ate_comparison,
         "household_cate": hh_cate,

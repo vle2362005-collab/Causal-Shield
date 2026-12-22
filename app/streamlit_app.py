@@ -70,6 +70,7 @@ from causalshield.ui_theme import (
     QUADRANT_COLORS,
     STRATEGY_COLORS,
     get_custom_css,
+    render_discovery_strip_html,
     render_executive_strip_html,
     render_field_legend_grid_html,
     render_inline_term_chips_html,
@@ -208,15 +209,22 @@ def _format_feature_vi(feat: str) -> str:
 
 def _render_dag_figure(dag_spec: dict) -> go.Figure:
     confounders = dag_spec.get("confounders", [])
+    is_discovered = dag_spec.get("mode") == "temporal_pc_ges_bic"
+    true_conf = set(dag_spec.get("true_confounders", []))
+    out_drv = set(dag_spec.get("outcome_drivers", []))
+    sel_only = set(dag_spec.get("selection_only", []))
+
     n_c = max(len(confounders), 1)
     fig = go.Figure()
 
     xs_c = np.linspace(0.06, 0.94, n_c)
     pos = {}
-    for x, col in zip(xs_c, confounders):
-        pos[col] = (float(x), 0.84)
-    pos["treated"] = (0.26, 0.20)
-    pos["outcome_sales"] = (0.74, 0.20)
+    for idx, (x, col) in enumerate(zip(xs_c, confounders)):
+        # Stagger vertical y on discovered DAG so intra-Z directed edges never collide through horizontal neighbors
+        y_val = (0.89 if idx % 2 == 0 else 0.67) if (is_discovered and n_c > 3) else 0.84
+        pos[col] = (float(x), y_val)
+    pos["treated"] = (0.26, 0.18)
+    pos["outcome_sales"] = (0.74, 0.18)
 
     for edge in dag_spec.get("edges", []):
         src, dst = edge["source"], edge["target"]
@@ -224,7 +232,16 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
             continue
         x0, y0 = pos[src]
         x1, y1 = pos[dst]
+        e_type = edge.get("edge_type", "")
         is_causal = src == "treated" and dst == "outcome_sales"
+        if is_causal:
+            e_color, e_width = PALETTE["accent"], 3.0
+        elif e_type == "intra_confounder":
+            e_color, e_width = "#94A3B8", 1.15
+        elif is_discovered and src in true_conf:
+            e_color, e_width = "#0D9488", 1.65
+        else:
+            e_color, e_width = "#CBD5E1" if not is_discovered else "#64748B", 1.1
         fig.add_annotation(
             x=x1,
             y=y1,
@@ -237,42 +254,68 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
             showarrow=True,
             arrowhead=3,
             arrowsize=1.1,
-            arrowwidth=2.8 if is_causal else 1.0,
-            arrowcolor=PALETTE["accent"] if is_causal else "#CBD5E1",
+            arrowwidth=e_width,
+            arrowcolor=e_color,
         )
 
     for node, (x, y) in pos.items():
         if node == "treated":
-            color, label = PALETTE["ink"], "T: Nhận chiến dịch / Đối chứng (treated)"
-            hover = "Biến can thiệp T: Khách nhận mã (T=1) so với Nhóm đối chứng tự nhiên (T=0)"
+            color, size = PALETTE["ink"], 20
+            label = "T: Nhận chiến dịch / Đối chứng (treated)"
+            hover = "Tầng thời gian 2 (t = t0) — Biến can thiệp nhị phân: Nhận mã (T=1) vs Đối chứng tự nhiên (T=0)"
+            t_color = PALETTE["ink"]
         elif node == "outcome_sales":
-            color, label = PALETTE["accent"], "Y: Chi tiêu sau 1 tháng (outcome_sales)"
-            hover = "Cột kết quả: Sau ngày mở chiến dịch 1 tháng, người đó mua bao nhiêu tiền? (outcome_sales)"
+            color, size = PALETTE["accent"], 20
+            label = "Y: Chi tiêu sau 1 tháng (outcome_sales)"
+            hover = "Tầng thời gian 3 (t > t0) — Cột kết quả: Sau ngày mở chiến dịch 1 tháng mua bao nhiêu tiền?"
+            t_color = PALETTE["ink"]
+        elif is_discovered:
+            label = node.replace("pre_", "Z: ")
+            if node in true_conf:
+                color, size, t_color = PALETTE["accent"], 15, PALETTE["accent"]
+                role_txt = "Biến gây nhiễu thật (Z → T & Z → Y)"
+            elif node in out_drv:
+                color, size, t_color = "#334155", 12, PALETTE["ink"]
+                role_txt = "Yếu tố dẫn dắt doanh số (chỉ Z → Y)"
+            elif node in sel_only:
+                color, size, t_color = PALETTE["caution"], 12, PALETTE["ink_secondary"]
+                role_txt = "Biến chỉ tác động gửi mã (chỉ Z → T)"
+            else:
+                color, size, t_color = "#CBD5E1", 9.5, "#94A3B8"
+                role_txt = "Đã cắt cạnh trực tiếp bởi kiểm định PC + Occam BIC"
+            hover = f"Tầng 1 (t < t0) · {_format_feature_vi(node)} — {role_txt}"
         else:
-            color, label = "#64748B", node.replace("pre_", "Z: ")
-            hover = f"Biến gây nhiễu Z: {_format_feature_vi(node)}"
+            color, size, t_color = "#64748B", 11, PALETTE["ink"]
+            label = node.replace("pre_", "Z: ")
+            hover = f"Biến gây nhiễu Z (Back-door đầy đủ): {_format_feature_vi(node)}"
+
         fig.add_trace(
             go.Scatter(
                 x=[x],
                 y=[y],
                 mode="markers+text",
                 marker=dict(
-                    size=20 if node in ("treated", "outcome_sales") else 11,
+                    size=size,
                     color=color,
                     line=dict(width=1.5, color="#FFFFFF"),
                 ),
                 text=[label],
                 hovertext=[hover],
-                textfont=dict(size=10.5 if node not in ("treated", "outcome_sales") else 12, color=PALETTE["ink"]),
-                textposition="bottom center" if y < 0.5 else "top center",
+                textfont=dict(size=10.5 if node not in ("treated", "outcome_sales") else 12, color=t_color),
+                textposition="bottom center" if y < 0.4 else "top center",
                 hoverinfo="text",
                 showlegend=False,
             )
         )
 
-    style_plotly_fig(fig, height=320, show_legend=False, margin_t=40, margin_b=14)
+    style_plotly_fig(fig, height=350, show_legend=False, margin_t=42, margin_b=14)
+    dag_title = (
+        "Đồ thị Nhân quả Khám phá từ Dữ liệu (Temporal PC + GES BIC) — Xanh lục lam: True Confounder · Xám nhạt: Đã cắt cạnh thừa"
+        if is_discovered
+        else "Đồ thị Nhân quả Bảo thủ (Full Back-door DAG) — Nối toàn bộ biến tiền chiến dịch Z vào T và Y để tính Toán tử do(T)"
+    )
     fig.update_layout(
-        title="Đồ thị Nhân quả (Causal DAG) — Cắt đường gây nhiễu Back-door từ lịch sử mua Z để tính Toán tử do(T)",
+        title=dag_title,
         xaxis=dict(visible=False, range=[-0.08, 1.08]),
         yaxis=dict(visible=False, range=[0.0, 1.12]),
     )
@@ -648,6 +691,8 @@ def main() -> None:
         fc_preds = sme_bundle["forecast"]["predictions"] if fc_avail else pd.DataFrame()
         shap_df = sme_bundle["forecast"]["shap_drivers"] if fc_avail else pd.DataFrame()
         dag_spec = sme_bundle["causal"]["dag_spec"]
+        disc_spec = sme_bundle["causal"]["discovery"]["discovered_dag_spec"]
+        disc_roles = sme_bundle["causal"]["discovery"]["variable_roles"]
         hh_cate = sme_bundle["causal"]["household_cate"]
         ate_df = sme_bundle["causal"]["ate_comparison"]
         bal_df = sme_bundle["causal"]["diagnostics"]["balance_table"]
@@ -664,6 +709,8 @@ def main() -> None:
         fc_preds = data["forecast_preds"]
         shap_df = data["shap_drivers"]
         dag_spec = data["dag_spec"]
+        disc_spec = data["discovered_dag_spec"]
+        disc_roles = data["discovery_roles"]
         hh_cate = data["household_cate"]
         ate_df = data["ate_comparison"]
         bal_df = data["balance_table"]
@@ -987,7 +1034,83 @@ def main() -> None:
                 },
             )
 
-        st.plotly_chart(_render_dag_figure(dag_spec), width="stretch", config=PLOTLY_CONFIG)
+        dag_mode = st.radio(
+            "Chế độ Đồ thị Nhân quả (Causal Discovery vs. Domain Back-door):",
+            options=["discovered", "full"],
+            format_func=lambda m: (
+                "Khám phá từ dữ liệu (Temporal PC + GES BIC)"
+                if m == "discovered"
+                else "Đồ thị Back-door đầy đủ (Bảo thủ)"
+            ),
+            horizontal=True,
+            key="dag_view_mode",
+            help="Chế độ Khám phá tự động dùng Bất đối xứng Thời gian (Z → T → Y), Kiểm định Độc lập có điều kiện PC (Fisher-z) và Tìm kiếm Tham lam BIC để chỉ giữ các cạnh nhân quả thực sự có ý nghĩa thống kê.",
+        )
+
+        sens_chk = disc_spec.get("sensitivity_check", {})
+        true_conf_list = disc_spec.get("true_confounders", [])
+        top_conf_preview = ", ".join(true_conf_list[:3]) if true_conf_list else "Không phát hiện thiên lệch chọn mẫu mạnh"
+        if len(true_conf_list) > 3:
+            top_conf_preview += f" (+{len(true_conf_list) - 3})"
+
+        disc_cards = [
+            {
+                "label": "Tinh gọn cạnh (Occam BIC)",
+                "value": f"{disc_spec.get('n_retained_edges', 0)} / {disc_spec.get('n_candidate_edges', 0)} cạnh giữ lại",
+                "sub": f"Gồm {disc_spec.get('n_intra_z_edges', 0)} cạnh nội tại Z → Z · cải thiện BIC -{disc_spec.get('bic_improvement', 0):.1f}",
+            },
+            {
+                "label": "Biến gây nhiễu thật (Z → T & Z → Y)",
+                "value": f"{len(true_conf_list)} biến True Confounder",
+                "sub": f"Thủ phạm chính: {top_conf_preview}",
+            },
+            {
+                "label": "Độ ổn định ATE (Khám phá vs. Đầy đủ)",
+                "value": f"{_fmt_money(float(sens_chk.get('ate_discovered', 0.0)), currency, signed=True)} vs {_fmt_money(float(sens_chk.get('ate_full_backdoor', 0.0)), currency, signed=True)}",
+                "sub": (
+                    f"Nhất quán trên {sens_chk.get('discovered_feature_count', 0)}/{sens_chk.get('full_feature_count', 0)} biến điều chỉnh"
+                    if sens_chk.get("consistent", True)
+                    else "Có chênh lệch khi lược bớt biến — nên giữ tập đầy đủ"
+                ),
+            },
+        ]
+        st.markdown(
+            render_discovery_strip_html(disc_cards, disc_spec.get("lingam_rejection_reason", "")),
+            unsafe_allow_html=True,
+        )
+
+        active_dag_spec = disc_spec if dag_mode == "discovered" else dag_spec
+        st.plotly_chart(_render_dag_figure(active_dag_spec), width="stretch", config=PLOTLY_CONFIG)
+
+        with st.expander("Xem bảng kiểm định Khám phá Nhân quả từng biến (PC Fisher-z p-value, ΔBIC & Vai trò nhân quả)"):
+            roles_disp = disc_roles.copy()
+            roles_disp["feature_vi"] = roles_disp["feature"].astype(str).map(_format_feature_vi)
+            cols_order = [
+                "feature_vi",
+                "role_vi",
+                "has_edge_to_T",
+                "p_value_T",
+                "delta_bic_T",
+                "has_edge_to_Y",
+                "p_value_Y",
+                "delta_bic_Y",
+            ]
+            avail_rcols = [c for c in cols_order if c in roles_disp.columns]
+            st.dataframe(
+                roles_disp[avail_rcols],
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "feature_vi": st.column_config.TextColumn("Biến tiền chiến dịch (Tầng thời gian Z)"),
+                    "role_vi": st.column_config.TextColumn("Vai trò nhân quả khám phá từ dữ liệu"),
+                    "has_edge_to_T": st.column_config.CheckboxColumn("Cạnh Z → T"),
+                    "p_value_T": st.column_config.NumberColumn("PC p-value (T)", format="%.4f"),
+                    "delta_bic_T": st.column_config.NumberColumn("ΔBIC (T)", format="%+.2f"),
+                    "has_edge_to_Y": st.column_config.CheckboxColumn("Cạnh Z → Y"),
+                    "p_value_Y": st.column_config.NumberColumn("PC p-value (Y)", format="%.4f"),
+                    "delta_bic_Y": st.column_config.NumberColumn("ΔBIC (Y)", format="%+.2f"),
+                },
+            )
 
         col_a, col_b = st.columns(2)
         with col_a:
