@@ -125,3 +125,49 @@ def test_streamlit_hot_reload_evicts_stale_causalshield_modules_in_sys_modules(
     reloaded_sig = inspect.signature(sys.modules["causalshield.causal_core"].run_causal_analysis)
     assert "breakeven_lift" in reloaded_sig.parameters
 
+
+def test_streamlit_removes_sidebar_promo_note_and_shows_direct_vietnamese_field_annotations(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+
+    assert not at.exception
+    assert len(at.sidebar.info) == 0
+
+    rendered_texts = "\n".join(
+        [m.value for m in at.markdown]
+        + [i.value for i in at.info]
+        + [c.value for c in at.caption]
+    )
+    required_phrases = [
+        "Mã khách hàng ẩn danh",
+        "pre_recency_days",
+        "pre_frequency",
+        "pre_monetary",
+        "pre_avg_basket",
+        "pre_prior_campaigns",
+        "pre_coupon_redemptions",
+        "primary_store_cluster",
+        "age_desc",
+        "income_desc",
+        "outcome_sales",
+        "history",
+        "recency",
+        "channel",
+        "zip_code",
+        "spend",
+    ]
+    for phrase in required_phrases:
+        assert phrase in rendered_texts, f"Missing expected UI annotation: {phrase}"
+
+

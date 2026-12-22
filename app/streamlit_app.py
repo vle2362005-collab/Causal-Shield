@@ -91,6 +91,54 @@ def _resolve_cache_dir() -> Path:
     return cfg.resolve_path(cfg.cache_dir)
 
 
+FEATURE_VI_LABELS: dict[str, str] = {
+    "household_key": "Mã khách hàng ẩn danh (household_key)",
+    "treated": "Nhận khuyến mãi T=1 / Đối chứng T=0 (treated)",
+    "outcome_sales": "Chi tiêu sau mở chiến dịch 1 tháng (outcome_sales)",
+    "pre_recency_days": "Mua lần cuối cách đây bao nhiêu ngày (pre_recency_days)",
+    "pre_frequency": "Đã ghé mua bao nhiêu lần (pre_frequency)",
+    "pre_monetary": "Tổng tiền đã chi trước chiến dịch (pre_monetary)",
+    "pre_avg_basket": "Trung bình mỗi hóa đơn (pre_avg_basket)",
+    "pre_prior_campaigns": "Số đợt KM từng nhận trước đây (pre_prior_campaigns)",
+    "pre_coupon_redemptions": "Số lần từng dùng mã giảm giá (pre_coupon_redemptions)",
+    "pre_display_exposure": "Tiếp xúc trưng bày tại quầy trước đó (pre_display_exposure)",
+    "pre_mailer_exposure": "Tiếp xúc ấn phẩm quảng cáo trước đó (pre_mailer_exposure)",
+    "primary_store_cluster": "Chi nhánh hay mua (primary_store_cluster)",
+    "age_desc": "Độ tuổi nếu có — thiếu ghi Unknown (age_desc)",
+    "income_desc": "Thu nhập nếu có — thiếu ghi Unknown (income_desc)",
+    "has_demographics": "Có hồ sơ tuổi/thu nhập hay không (has_demographics)",
+    # Tab 1 SHAP time-series drivers
+    "norm_lag_1": "Doanh số tuần liền trước / nền (norm_lag_1)",
+    "norm_lag_2": "Doanh số cách 2 tuần / nền (norm_lag_2)",
+    "norm_lag_4": "Doanh số cách 4 tuần / nền (norm_lag_4)",
+    "norm_rolling_mean_4": "Trung bình trượt 4 tuần / nền (norm_rolling_mean_4)",
+    "norm_rolling_mean_8": "Trung bình trượt 8 tuần / nền (norm_rolling_mean_8)",
+    "discount_rate": "Tỷ lệ giảm giá trong tuần (discount_rate)",
+    "display_share": "Tỷ lệ trưng bày khuyến mãi (display_share)",
+    "mailer_share": "Tỷ lệ tờ rơi quảng cáo (mailer_share)",
+    "n_baskets": "Số lượng hóa đơn trong tuần (n_baskets)",
+    "n_households": "Số hộ ghé mua trong tuần (n_households)",
+    "week_sin": "Chu kỳ mùa vụ trong năm — Sin (week_sin)",
+    "week_cos": "Chu kỳ mùa vụ trong năm — Cos (week_cos)",
+}
+
+
+def _format_feature_vi(feat: str) -> str:
+    if feat in FEATURE_VI_LABELS:
+        return FEATURE_VI_LABELS[feat]
+    if feat.startswith("cluster_"):
+        return f"Chi nhánh hay mua: {feat.replace('cluster_', '')} (primary_store_cluster)"
+    if feat.startswith("age_"):
+        suffix = feat.replace("age_", "")
+        note = "thiếu ghi Unknown" if suffix == "Unknown" else f"nhóm {suffix}"
+        return f"Độ tuổi ({note} — age_desc)"
+    if feat.startswith("income_"):
+        suffix = feat.replace("income_", "")
+        note = "thiếu ghi Unknown" if suffix == "Unknown" else f"mức {suffix}"
+        return f"Thu nhập ({note} — income_desc)"
+    return feat
+
+
 def _render_dag_figure(dag_spec: dict) -> go.Figure:
     confounders = dag_spec.get("confounders", [])
     n_c = max(len(confounders), 1)
@@ -128,11 +176,14 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
 
     for node, (x, y) in pos.items():
         if node == "treated":
-            color, label = "#2563eb", "T: Nhận Chiến dịch (ITT)"
+            color, label = "#2563eb", "T: Nhận Chiến dịch / Đối chứng (treated)"
+            hover = "Biến can thiệp T: Khách được gửi mã (T=1) vs Nhóm đối chứng tự nhiên (T=0)"
         elif node == "outcome_sales":
-            color, label = "#16a34a", "Y: Doanh số Sau Chiến dịch"
+            color, label = "#16a34a", "Y: Chi tiêu sau 1 tháng (outcome_sales)"
+            hover = "Cột kết quả: Sau ngày mở chiến dịch 1 tháng, người đó mua bao nhiêu tiền? (outcome_sales)"
         else:
             color, label = "#f59e0b", node.replace("pre_", "Z: ")
+            hover = f"Biến gây nhiễu Z: {_format_feature_vi(node)}"
         fig.add_trace(
             go.Scatter(
                 x=[x],
@@ -140,6 +191,7 @@ def _render_dag_figure(dag_spec: dict) -> go.Figure:
                 mode="markers+text",
                 marker=dict(size=24 if node in ("treated", "outcome_sales") else 14, color=color),
                 text=[label],
+                hovertext=[hover],
                 textposition="bottom center" if y < 0.5 else "top center",
                 hoverinfo="text",
                 showlegend=False,
@@ -291,6 +343,18 @@ def _render_sme_tab() -> None:
     rec_df = sme_out["recommended_targets"]
     avoid_df = sme_out["avoid_targets"]
 
+    sme_col_cfg = {
+        "customer_display_id": st.column_config.TextColumn("Mã khách hàng ẩn danh"),
+        "primary_store_cluster": st.column_config.TextColumn("Chi nhánh hay mua (primary_store_cluster)"),
+        "primary_department": st.column_config.TextColumn("Ngành hàng chính"),
+        "pre_monetary": st.column_config.NumberColumn("Tổng chi trước chiến dịch (pre_monetary)", format="%,.0f đ"),
+        "pre_recency_days": st.column_config.NumberColumn("Mua lần cuối cách đây — ngày (pre_recency_days)", format="%.0f ngày"),
+        "cate": st.column_config.NumberColumn("Chi tiêu tăng thêm dự kiến (CATE)", format="%+,.0f đ"),
+        "expected_net_profit": st.column_config.NumberColumn("Lãi ròng tăng thêm dự kiến", format="%+,.0f đ"),
+        "uplift_segment": st.column_config.TextColumn("Nhóm phản ứng nhân quả"),
+        "ly_do_khong_gui_ma": st.column_config.TextColumn("Lý do không nên gửi mã"),
+    }
+
     out1, out2 = st.columns(2)
     with out1:
         st.markdown(f"#### 🎯 Danh sách NÊN TẶNG VOUCHER đợt tới ({len(rec_df)} khách `Persuadables`)")
@@ -300,7 +364,7 @@ def _render_sme_tab() -> None:
             file_name="danh_sach_nen_tang_voucher.csv",
             mime="text/csv",
         )
-        st.dataframe(rec_df.head(15), width="stretch", hide_index=True)
+        st.dataframe(rec_df.head(15), width="stretch", hide_index=True, column_config=sme_col_cfg)
     with out2:
         st.markdown(f"#### 🚫 Danh sách KHÔNG NÊN TỐN MÃ ({len(avoid_df)} khách `Sure Things` & `Sleeping Dogs`)")
         st.download_button(
@@ -309,7 +373,7 @@ def _render_sme_tab() -> None:
             file_name="danh_sach_khong_gui_voucher.csv",
             mime="text/csv",
         )
-        st.dataframe(avoid_df.head(15), width="stretch", hide_index=True)
+        st.dataframe(avoid_df.head(15), width="stretch", hide_index=True, column_config=sme_col_cfg)
 
 
 def main() -> None:
@@ -353,10 +417,6 @@ def main() -> None:
         st.metric("Tổng bản ghi thô (Big Data)", f"{etl_sum.get('total_raw_records', 0):,}")
         st.metric("Số hộ gia đình phân tích", f"{etl_sum.get('n_households', 0):,}")
         st.metric("Dung lượng UI Cache", f"{data['manifest'].get('total_size_mb', 0):.2f} MB")
-        st.info(
-            "💡 **Mới:** Mở **Tab 5 (Doanh nghiệp SME Dùng thử)** ở thanh tab trên cùng để tải CSV bán hàng kiểu "
-            "KiotViet/Sapo (VNĐ) và xuất danh sách phát voucher trực tiếp!"
-        )
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs(
         [
@@ -446,14 +506,16 @@ def main() -> None:
             col_l, col_r = st.columns(2)
             with col_l:
                 st.markdown("**Top yếu tố giải thích nguyên nhân chuẩn hóa theo nền (SHAP Drivers)**")
-                sub_shap = shap_df[(shap_df["store_cluster"] == sel_cluster) & (shap_df["department"] == sel_dept)].head(8)
+                sub_shap = shap_df[(shap_df["store_cluster"] == sel_cluster) & (shap_df["department"] == sel_dept)].head(8).copy()
                 if not sub_shap.empty:
+                    sub_shap["feature_vi"] = sub_shap["feature"].astype(str).map(_format_feature_vi)
                     fig_shap = px.bar(
                         sub_shap.sort_values("shap_value"),
                         x="shap_value",
-                        y="feature",
+                        y="feature_vi",
                         orientation="h",
                         color="direction",
+                        labels={"shap_value": "Mức đóng góp SHAP", "feature_vi": "Yếu tố ảnh hưởng"},
                         color_discrete_map={"positive": "#16a34a", "negative": "#dc2626"},
                     )
                     fig_shap.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
@@ -473,11 +535,51 @@ def main() -> None:
     with tab2:
         st.subheader("Phòng thí nghiệm Nhân quả — 3 Món quà Causal Inference & Kiểm chứng 4 tầng")
         st.info(
-            "**Giải thích dễ hiểu 2 loại 'Dữ liệu Đối chứng' trên trang này:**\n"
-            "- **① Nhóm Đối chứng Tự nhiên trong Doanh nghiệp (`T = 0`, 1.367 hộ không được gửi mã trong 2.500 hộ siêu thị Dunnhumby):** "
-            "Bất kỳ doanh nghiệp nào cũng có sẵn nhóm khách không nhận mã ở đợt khuyến mãi trước. Vì nhân viên hay ưu tiên gửi mã cho khách VIP nên nếu trừ ngang kiểu BI thường (`Naive`), ta sẽ lầm tưởng chiến dịch tăng tới **+$454/hộ**! CausalShield tìm những khách trong nhóm đối chứng `T = 0` có lịch sử mua giống hệt nhóm nhận mã để cân bằng lại (`SMD < 0,10`), qua đó bóc trần mức tăng trung bình thật chỉ khoảng **+$7,5 đến +$9,7/hộ**.\n"
-            "- **② Bộ dữ liệu Đối chứng Ngẫu nhiên `Hillstrom RCT` (64.000 khách ở cuối trang):** Đây là *'bài thi thử đã biết trước đáp án thật'* (chia ngẫu nhiên 50/50 từ đầu) dùng riêng để **chứng minh với Ban Giám khảo** rằng thuật toán khử nhiễu của CausalShield khôi phục đúng **96,2%** đáp án thật. *Doanh nghiệp SME khi sử dụng thực tế KHÔNG cần có bộ Hillstrom này.*"
+            "**① Dữ liệu Siêu thị & Nhóm Đối chứng Tự nhiên (`Dunnhumby` — 2.500 hộ, trong đó 1.367 hộ `T = 0` không được gửi mã):**\n"
+            "Bất kỳ doanh nghiệp nào cũng có sẵn nhóm khách không nhận mã ở đợt khuyến mãi trước. Thay vì trừ ngang kiểu BI thường (`Naive` bị ảo giác **+$454/hộ** do ưu tiên VIP), CausalShield đối chiếu từng hộ trên các cột dữ liệu gốc:\n"
+            "- **Mã khách hàng ẩn danh (`household_key`)**\n"
+            "- **Mua lần cuối cách đây bao nhiêu ngày (`pre_recency_days`)**\n"
+            "- **Đã ghé mua bao nhiêu lần (`pre_frequency`)**\n"
+            "- **Tổng tiền đã chi trước chiến dịch (`pre_monetary`) + trung bình mỗi hóa đơn (`pre_avg_basket`)**\n"
+            "- **Trước đây từng nhận/dùng mã giảm giá mấy lần (`pre_prior_campaigns`, `pre_coupon_redemptions`)**\n"
+            "- **Chi nhánh hay mua (`primary_store_cluster`), độ tuổi / thu nhập nếu có (`age_desc`, `income_desc` — thiếu thì ghi `Unknown`)**\n"
+            "- **Và cột kết quả:** Sau ngày mở chiến dịch 1 tháng, người đó mua bao nhiêu tiền? (`outcome_sales`)."
         )
+        with st.expander("📋 Xem mẫu bảng dữ liệu thực tế của các hộ khách hàng đã gắn chú thích từng cột"):
+            preview_cols = [
+                "household_key",
+                "treated",
+                "pre_recency_days",
+                "pre_frequency",
+                "pre_monetary",
+                "pre_avg_basket",
+                "pre_prior_campaigns",
+                "pre_coupon_redemptions",
+                "primary_store_cluster",
+                "age_desc",
+                "income_desc",
+                "outcome_sales",
+            ]
+            avail_preview = [c for c in preview_cols if c in hh_cate.columns]
+            st.dataframe(
+                hh_cate[avail_preview].head(10),
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "household_key": st.column_config.NumberColumn("Mã khách hàng ẩn danh (household_key)"),
+                    "treated": st.column_config.NumberColumn("Nhận mã T=1 / Đối chứng T=0 (treated)"),
+                    "pre_recency_days": st.column_config.NumberColumn("Mua cuối cách đây — ngày (pre_recency_days)"),
+                    "pre_frequency": st.column_config.NumberColumn("Đã ghé mua — lần (pre_frequency)"),
+                    "pre_monetary": st.column_config.NumberColumn("Tổng tiền đã chi trước KM (pre_monetary)", format="$%.2f"),
+                    "pre_avg_basket": st.column_config.NumberColumn("Trung bình mỗi hóa đơn (pre_avg_basket)", format="$%.2f"),
+                    "pre_prior_campaigns": st.column_config.NumberColumn("Số đợt KM từng nhận (pre_prior_campaigns)"),
+                    "pre_coupon_redemptions": st.column_config.NumberColumn("Số lần dùng mã giảm giá (pre_coupon_redemptions)"),
+                    "primary_store_cluster": st.column_config.TextColumn("Chi nhánh hay mua (primary_store_cluster)"),
+                    "age_desc": st.column_config.TextColumn("Độ tuổi — thiếu ghi Unknown (age_desc)"),
+                    "income_desc": st.column_config.TextColumn("Thu nhập — thiếu ghi Unknown (income_desc)"),
+                    "outcome_sales": st.column_config.NumberColumn("Kết quả chi tiêu sau 1 tháng (outcome_sales)", format="$%.2f"),
+                },
+            )
         st.plotly_chart(_render_dag_figure(data["dag_spec"]), width="stretch")
 
         col_a, col_b = st.columns(2)
@@ -497,16 +599,18 @@ def main() -> None:
                     marker_color=["#dc2626", "#64748b", "#f59e0b", "#3b82f6", "#0ea5e9", "#16a34a"][: len(ate_df)],
                 )
             )
-            fig_ate.update_layout(yaxis_title="Ước lượng tác động trung bình ATE ($/hộ)", height=320)
+            fig_ate.update_layout(yaxis_title="Ước lượng tác động trung bình ATE ($/hộ)", height=390)
             st.plotly_chart(fig_ate, width="stretch")
 
         with col_b:
             st.markdown("**2. Bằng chứng Cân bằng 2 Nhóm Nhận mã & Đối chứng (`SMD < 0.10` = Chuẩn vàng)**")
+            bal_plot = bal_df.copy()
+            bal_plot["feature_vi"] = bal_plot["feature"].astype(str).map(_format_feature_vi)
             fig_smd = go.Figure()
-            fig_smd.add_trace(go.Scatter(x=bal_df["smd_before"], y=bal_df["feature"], mode="markers", name="Trước khử nhiễu (Thiên lệch nặng)", marker=dict(color="#dc2626", size=10)))
-            fig_smd.add_trace(go.Scatter(x=bal_df["smd_after"], y=bal_df["feature"], mode="markers", name="Sau khử nhiễu CausalShield", marker=dict(color="#16a34a", size=10)))
+            fig_smd.add_trace(go.Scatter(x=bal_plot["smd_before"], y=bal_plot["feature_vi"], mode="markers", name="Trước khử nhiễu (Thiên lệch nặng)", marker=dict(color="#dc2626", size=10)))
+            fig_smd.add_trace(go.Scatter(x=bal_plot["smd_after"], y=bal_plot["feature_vi"], mode="markers", name="Sau khử nhiễu CausalShield", marker=dict(color="#16a34a", size=10)))
             fig_smd.add_vline(x=0.10, line_dash="dash", line_color="#64748b", annotation_text="Chuẩn cân bằng 0.10")
-            fig_smd.update_layout(xaxis_title="Độ lệch chuẩn hóa giữa 2 nhóm (SMD)", height=320)
+            fig_smd.update_layout(xaxis_title="Độ lệch chuẩn hóa giữa 2 nhóm (SMD)", height=390)
             st.plotly_chart(fig_smd, width="stretch")
 
         col_c, col_d = st.columns(2)
@@ -525,10 +629,27 @@ def main() -> None:
                 st.json(dr_ope)
 
         st.divider()
-        st.markdown("### Kiểm chứng Toán học trên Bộ Dữ liệu Chuẩn Hillstrom RCT (64.000 khách — Đã biết đáp án thật)")
+        st.markdown("### ② Kiểm chứng Toán học trên Bộ Dữ liệu Chuẩn Hillstrom RCT (64.000 khách — Đã biết đáp án thật)")
+        st.info(
+            "**Ý nghĩa & Cấu trúc dữ liệu Hillstrom RCT (dùng riêng để chứng minh độ chính xác thuật toán — doanh nghiệp SME không cần bộ này):**\n"
+            "Bộ dữ liệu thử nghiệm ngẫu nhiên có đối chứng (chia 50/50 từ đầu nên biết sẵn đáp án thật) gồm các cột cho từng khách hàng: "
+            "**lịch sử mua năm trước (`history`)**, **độ mới — mua lần cuối cách đây bao lâu (`recency`)**, **kênh mua (`channel`)**, "
+            "**vùng ở (`zip_code`)** và **cột kết quả: số tiền chi tiêu sau 2 tuần (`spend`)**."
+        )
         hc1, hc2 = st.columns(2)
         with hc1:
-            st.dataframe(hill_rec, width="stretch", hide_index=True)
+            st.dataframe(
+                hill_rec,
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "method": st.column_config.TextColumn("Phương pháp ước lượng"),
+                    "estimated_ate": st.column_config.NumberColumn("Tác động ước lượng trên tập nhiễu ($)", format="$%.4f"),
+                    "ground_truth_ate": st.column_config.NumberColumn("Đáp án thật RCT trên spend ($)", format="$%.4f"),
+                    "abs_error_vs_rct": st.column_config.NumberColumn("Sai số tuyệt đối ($)", format="$%.4f"),
+                    "bias_reduction_pct": st.column_config.NumberColumn("Tỷ lệ khử nhiễu (%)", format="%.2f%%"),
+                },
+            )
             st.caption(
                 f"Đáp án thật trên tập đối chứng ngẫu nhiên độc lập (`n = {hill_metrics['n_rct_holdout']:,}`): "
                 f"**ATE = +${hill_metrics['ground_truth_ate']:.4f}** → `LinearDML` khôi phục lại **+${hill_rec.set_index('method').loc['LinearDML', 'estimated_ate']:.4f}** "
@@ -655,7 +776,10 @@ def main() -> None:
             "Đồng thời hệ thống công khai rõ 68% hộ trong Dunnhumby không khai báo nhân khẩu học (được gắn nhãn `Unknown`, 100% không lộ thông tin cá nhân PII)."
         )
 
-        for col_name, label in [("age_desc", "Kiểm toán theo Nhóm Tuổi (`age_desc`)"), ("income_desc", "Kiểm toán theo Nhóm Thu nhập (`income_desc`)")]:
+        for col_name, label in [
+            ("age_desc", "Kiểm toán theo Độ tuổi nếu có (`age_desc` — thiếu thì ghi `Unknown`)"),
+            ("income_desc", "Kiểm toán theo Thu nhập nếu có (`income_desc` — thiếu thì ghi `Unknown`)"),
+        ]:
             if col_name in audit["group_tables"]:
                 st.markdown(f"**{label}**")
                 st.dataframe(audit["group_tables"][col_name], width="stretch", hide_index=True)
