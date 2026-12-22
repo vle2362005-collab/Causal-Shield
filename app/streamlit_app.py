@@ -2,13 +2,56 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 from pathlib import Path
 
-_SRC_DIR = str(Path(__file__).resolve().parents[1] / "src")
-if _SRC_DIR not in sys.path:
-    sys.path.insert(0, _SRC_DIR)
+_SRC_DIR = str((Path(__file__).resolve().parents[1] / "src").resolve())
+
+
+def _sync_local_package(src_dir: str, pkg_name: str = "causalshield") -> None:
+    """Ensure local `src/causalshield` takes precedence and evict stale hot-reloaded modules on Streamlit Cloud."""
+    if not sys.path or sys.path[0] != src_dir:
+        if src_dir in sys.path:
+            sys.path.remove(src_dir)
+        sys.path.insert(0, src_dir)
+
+    pkg_dir = (Path(src_dir) / pkg_name).resolve()
+    if not pkg_dir.exists():
+        return
+
+    disk_sig = tuple(
+        (p.name, p.stat().st_mtime_ns, p.stat().st_size)
+        for p in sorted(pkg_dir.rglob("*.py"))
+    )
+    loaded_keys = [k for k in list(sys.modules) if k == pkg_name or k.startswith(f"{pkg_name}.")]
+    loaded_pkg = sys.modules.get(pkg_name)
+
+    is_stale = loaded_pkg is None or getattr(loaded_pkg, "_CAUSALSHIELD_DISK_SIG", None) != disk_sig
+    if not is_stale:
+        for key in loaded_keys:
+            mod = sys.modules.get(key)
+            mod_file = getattr(mod, "__file__", None)
+            if not mod_file:
+                is_stale = True
+                break
+            try:
+                Path(mod_file).resolve().relative_to(pkg_dir)
+            except ValueError:
+                is_stale = True
+                break
+
+    if is_stale and loaded_keys:
+        importlib.invalidate_caches()
+        for key in loaded_keys:
+            sys.modules.pop(key, None)
+
+    pkg_mod = importlib.import_module(pkg_name)
+    setattr(pkg_mod, "_CAUSALSHIELD_DISK_SIG", disk_sig)
+
+
+_sync_local_package(_SRC_DIR)
 
 import numpy as np
 import pandas as pd
@@ -171,8 +214,12 @@ def _render_sme_tab() -> None:
     source_label = ""
 
     if inv_file is not None and camp_file is not None:
-        active_inv = pd.read_csv(inv_file)
-        active_camp = pd.read_csv(camp_file)
+        try:
+            active_inv = pd.read_csv(inv_file)
+            active_camp = pd.read_csv(camp_file)
+        except (UnicodeDecodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+            st.error(f"Không thể đọc file CSV vừa tải lên (vui lòng lưu đúng định dạng CSV UTF-8): {exc}")
+            return
         source_label = "Dữ liệu CSV Doanh nghiệp vừa tải lên"
     elif st.session_state.get("sme_use_sample", False):
         active_inv, active_camp = sample_inv, sample_camp

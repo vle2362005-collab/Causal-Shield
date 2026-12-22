@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 from typing import Any
 import numpy as np
 import pandas as pd
@@ -300,11 +301,33 @@ def run_sme_quick_analysis(
         raise ValueError("Cần tối thiểu 2 khách nhận khuyến mãi và 2 khách thuộc Nhóm đối chứng để chạy mô hình nhân quả.")
     breakeven = float(voucher_cost / max(margin_rate, 0.01))
 
-    causal_res = run_causal_analysis(
-        panel,
-        breakeven_lift=breakeven,
-        random_state=random_state,
-    )
+    if "breakeven_lift" in inspect.signature(run_causal_analysis).parameters:
+        causal_res = run_causal_analysis(
+            panel,
+            breakeven_lift=breakeven,
+            random_state=random_state,
+        )
+    else:
+        causal_res = run_causal_analysis(
+            panel,
+            random_state=random_state,
+        )
+        hh_tmp = causal_res["household_cate"].copy()
+        cate_vals = hh_tmp["cate"].to_numpy(dtype=float)
+        base_vals = hh_tmp["baseline_spend_pred"].to_numpy(dtype=float)
+        y_std = float(np.std(panel["outcome_sales"].to_numpy(dtype=float)))
+        neg_thresh = -max(1.0, min(0.5 * breakeven, 0.15 * max(y_std, 1.0)))
+        med_base = float(np.median(base_vals))
+        hh_tmp["uplift_segment"] = np.where(
+            cate_vals > breakeven,
+            "Persuadables",
+            np.where(
+                cate_vals < neg_thresh,
+                "Sleeping Dogs",
+                np.where(base_vals >= med_base, "Sure Things", "Lost Causes"),
+            ),
+        )
+        causal_res["household_cate"] = hh_tmp
     hh_cate = causal_res["household_cate"]
     opt_res = optimize_promotion_budget(
         hh_cate,

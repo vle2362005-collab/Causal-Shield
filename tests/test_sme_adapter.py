@@ -69,3 +69,24 @@ def test_run_sme_quick_analysis_works_end_to_end_in_vnd():
     assert comp.loc["CausalShield", "net_incremental_profit"] > comp.loc["RFM", "net_incremental_profit"]
     assert not out["recommended_targets"].empty
     assert all(str(cid).startswith("KH_") for cid in out["recommended_targets"]["customer_display_id"])
+
+
+def test_run_sme_quick_analysis_compat_fallback_if_legacy_callable_lacks_breakeven_kwarg(monkeypatch):
+    import causalshield.causal_core as real_cc
+    import causalshield.sme_adapter as sme_mod
+
+    def legacy_run_causal_analysis(hh_df, propensity_bounds=(0.05, 0.95), random_state=42):
+        return real_cc.run_causal_analysis(hh_df, propensity_bounds=propensity_bounds, random_state=random_state)
+
+    monkeypatch.setattr(sme_mod, "run_causal_analysis", legacy_run_causal_analysis)
+    invoices_df, campaign_df = generate_sample_sme_csvs(n_customers=120, random_state=42)
+    out = sme_mod.run_sme_quick_analysis(
+        invoices_df=invoices_df,
+        campaign_df=campaign_df,
+        voucher_cost=40000.0,
+        margin_rate=0.35,
+        budget=2000000.0,
+    )
+    assert out["panel_summary"]["n_customers"] == 120
+    assert "Persuadables" in set(out["causal"]["household_cate"]["uplift_segment"])
+

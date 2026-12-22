@@ -78,3 +78,50 @@ def test_streamlit_tab5_sme_one_click_demo_runs_cleanly(mini_dunnhumby_dir, mini
     at = sme_btn[0].click().run(timeout=45)
     assert not at.exception
     assert any("Nhóm Đối chứng tự nhiên" in s.value for s in at.success)
+
+
+def test_streamlit_hot_reload_evicts_stale_causalshield_modules_in_sys_modules(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    """Reproduce Streamlit Cloud hot-reload bug where sys.modules cached an older causal_core without breakeven_lift."""
+    import importlib
+    import inspect
+    import sys
+    import types
+    import causalshield
+    import causalshield.causal_core as real_cc
+
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+
+    # Simulate Streamlit Cloud worker RAM: old causal_core (no breakeven_lift) + poisoned sme_adapter bound to it
+    stale_cc = types.ModuleType("causalshield.causal_core")
+
+    def legacy_run_causal_analysis(hh_df, propensity_bounds=(0.05, 0.95), random_state=42):
+        return real_cc.run_causal_analysis(hh_df, propensity_bounds=propensity_bounds, random_state=random_state)
+
+    stale_cc.run_causal_analysis = legacy_run_causal_analysis
+    monkeypatch.setitem(sys.modules, "causalshield.causal_core", stale_cc)
+    monkeypatch.delattr(causalshield, "_CAUSALSHIELD_DISK_SIG", raising=False)
+    monkeypatch.delitem(sys.modules, "causalshield.sme_adapter", raising=False)
+    importlib.import_module("causalshield.sme_adapter")
+    assert "breakeven_lift" not in inspect.signature(sys.modules["causalshield.sme_adapter"].run_causal_analysis).parameters
+
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at.exception
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=45)
+
+    assert not at.exception
+    assert any("Nhóm Đối chứng tự nhiên" in s.value for s in at.success)
+    reloaded_sig = inspect.signature(sys.modules["causalshield.causal_core"].run_causal_analysis)
+    assert "breakeven_lift" in reloaded_sig.parameters
+
