@@ -1,7 +1,7 @@
 # CausalShield – Trí Tuệ Nhân Quả Dữ Liệu Bán Hàng: Tối Ưu Khuyến Mãi Và Cảnh Báo Sụt Giảm Cho Doanh Nghiệp SME
 
 > *CausalShield: Accessible Causal Intelligence for SME Promotion Optimization and Sales Early-Warning*  
-> Dự thi **IT Got Talent — Bảng C: Khoa học Dữ liệu (Data Science)**
+
 
 ## Định vị cốt lõi
 
