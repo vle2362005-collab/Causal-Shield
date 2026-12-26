@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CausalShield — Đội C36 · HUTECH IT Got Talent (Bảng C: Khoa học Dữ liệu)</title>
+
+    <!-- Google Fonts with full Vietnamese glyph coverage -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           CSS CUSTOM PROPERTIES (CAUSAL TEAL ATELIER)
+           Edit these variables to restyle the entire deck
+           =========================================== */
+        :root {
+            --stage-bg: #0f172a;
+            --slide-bg: #f6f8f7;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --ink: #0f172a;
+            --ink-sec: #334155;
+            --ink-muted: #64748b;
+            --teal: #0f766e;
+            --teal-deep: #115e59;
+            --teal-soft: #f0fdfa;
+            --teal-border: #99f6e4;
+            --crimson: #b91c1c;
+            --crimson-soft: #fef2f2;
+            --crimson-border: #fecaca;
+            --emerald: #15803d;
+            --emerald-soft: #f0fdf4;
+            --emerald-border: #bbf7d0;
+            --amber: #b45309;
+            --amber-soft: #fffbeb;
+            --amber-border: #fde68a;
+            --line: #dce3e0;
+            --line-strong: #cbd5e1;
+
+            --font-display: 'Fraunces', Georgia, serif;
+            --font-sans: 'Be Vietnam Pro', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.65s;
+        }
+
+        /* ===========================================
+           RESET
+           =========================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ===========================================
+           FIXED 16:9 STAGE: MANDATORY BASE STYLES
+           Include this ENTIRE file in every presentation.
+           Slides are authored at 1920×1080 and scaled as a whole.
+           =========================================== */
+
+        /* 1. Lock the browser viewport */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 2. Full-window deck viewport */
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 3. Fixed 16:9 design canvas.
+           JavaScript sets transform: translate(...) scale(...). */
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        /* 4. Slides stack inside the fixed stage.
+           Content must be laid out at 1920×1080, not reflowed per device. */
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        /* 5. Keep media inside authored slide bounds */
+        img,
+        video,
+        canvas,
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* 6. Presentation chrome stays outside the slide design system */
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+
+        /* 7. Print one fixed-size slide per page */
+        @media print {
+            html,
+            body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+
+            .deck-controls,
+            .edit-hotzone,
+            .edit-toggle,
+            .notes-drawer {
+                display: none !important;
+            }
+        }
+
+        /* 8. Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           SHARED SLIDE SHELL & COORDINATE GRID
+           =========================================== */
+        .atelier-canvas {
+            width: 1920px;
+            height: 1080px;
+            position: relative;
+            background-color: var(--slide-bg);
+            background-image:
+                radial-gradient(circle at 86% 18%, rgba(15, 118, 110, 0.08) 0%, transparent 42%),
+                linear-gradient(rgba(15, 23, 42, 0.032) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
+            background-size: 100% 100%, 48px 48px, 48px 48px;
+            padding: 50px 80px 44px 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            font-family: var(--font-sans);
+            color: var(--ink);
+        }
+
+        .left-spine {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 12px;
+            background: linear-gradient(180deg, var(--teal) 0%, #0d9488 65%, var(--emerald) 100%);
+        }
+
+        .top-rule {
+            position: absolute;
+            left: 12px;
+            right: 0;
+            top: 0;
+            height: 6px;
+            background: var(--teal);
+        }
+
+        /* Standard Slide Header (Slides 2-9) */
+        .slide-head {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .head-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .kicker-tag {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--teal);
+            background: var(--teal-soft);
+            border: 1.5px solid var(--teal-border);
+            padding: 6px 16px;
+            border-radius: 999px;
+        }
+        .time-badge {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ink-sec);
+            background: var(--surface);
+            border: 1.5px solid var(--line);
+            padding: 6px 16px;
+            border-radius: 999px;
+        }
+        .slide-title {
+            font-family: var(--font-sans);
+            font-size: 44px;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.025em;
+            color: var(--ink);
+        }
+        .slide-title em {
+            font-family: var(--font-display);
+            font-style: italic;
+            font-weight: 700;
+            color: var(--teal);
+        }
+        .slide-subtitle {
+            font-size: 20px;
+            color: var(--ink-muted);
+            font-weight: 500;
+            line-height: 1.35;
+        }
+
+        /* Standard Slide Footer (Slides 2-9) */
+        .slide-foot {
+            border-top: 1.5px solid var(--line);
+            padding-top: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 15px;
+            color: var(--ink-muted);
+        }
+        .foot-page {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--teal);
+            letter-spacing: 0.06em;
+        }
+
+        /* ===========================================
+           REUSABLE CARD & PILL PRIMITIVES
+           =========================================== */
+        .pill {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 600;
+            padding: 8px 20px;
+            border-radius: 999px;
+            letter-spacing: 0.05em;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pill-teal { background: var(--teal-soft); border: 1.5px solid var(--teal-border); color: var(--teal); }
+        .pill-outline { background: var(--surface); border: 1.5px solid var(--line); color: var(--ink-sec); }
+        .pill-crimson { background: var(--crimson-soft); border: 1.5px solid var(--crimson-border); color: var(--crimson); }
+        .pill-amber { background: var(--amber-soft); border: 1.5px solid var(--amber-border); color: var(--amber); }
+        .pill-emerald { background: var(--emerald-soft); border: 1.5px solid var(--emerald-border); color: var(--emerald); }
+
+        .card {
+            background: var(--surface);
+            border: 1.5px solid var(--line);
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.035);
+            position: relative;
+            overflow: hidden;
+        }
+        .card-top-teal { border-top: 5px solid var(--teal); }
+        .card-top-crimson { border-top: 5px solid var(--crimson); }
+        .card-top-amber { border-top: 5px solid var(--amber); }
+        .card-top-emerald { border-top: 5px solid var(--emerald); }
+        .card-top-ink { border-top: 5px solid var(--ink); }
+
+        /* ===========================================
+           SLIDE 1: TITLE HERO
+           =========================================== */
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .badge-group { display: flex; align-items: center; gap: 14px; }
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 0 5px rgba(21, 128, 61, 0.16);
+        }
+        .hero-split {
+            display: grid;
+            grid-template-columns: 1040px 1fr;
+            gap: 54px;
+            align-items: center;
+        }
+        .brand-mark {
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 104px;
+            line-height: 0.98;
+            letter-spacing: -0.03em;
+            color: var(--ink);
+        }
+        .brand-mark em {
+            font-style: italic;
+            color: var(--teal);
+            font-weight: 600;
+        }
+        .vn-title {
+            font-size: 31px;
+            font-weight: 700;
+            line-height: 1.34;
+            color: var(--ink);
+            margin-top: 18px;
+            letter-spacing: -0.015em;
+        }
+        .quote-ledger {
+            margin-top: 26px;
+            background: var(--surface);
+            border: 1.5px solid var(--line);
+            border-left: 6px solid var(--teal);
+            border-radius: 14px;
+            padding: 22px 28px;
+            font-size: 21px;
+            line-height: 1.48;
+            color: var(--ink-sec);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+        }
+        .quote-ledger strong { color: var(--ink); font-weight: 700; }
+
+        .dag-panel {
+            padding: 32px 36px;
+        }
+        .dag-panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--ink-muted);
+            letter-spacing: 0.08em;
+            margin-bottom: 16px;
+        }
+        .dag-svg-wrap {
+            background: var(--surface-soft);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 18px;
+        }
+        .deconfound-strip {
+            display: grid;
+            grid-template-columns: 1fr 44px 1fr;
+            align-items: center;
+            background: var(--surface-soft);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px 20px;
+        }
+        .dc-label { font-size: 14px; font-weight: 600; color: var(--ink-muted); }
+        .dc-bad { font-family: var(--font-mono); font-size: 29px; font-weight: 700; color: var(--crimson); margin-top: 4px; }
+        .dc-good { font-family: var(--font-mono); font-size: 29px; font-weight: 700; color: var(--teal); margin-top: 4px; }
+        .dc-arrow { font-family: var(--font-mono); font-size: 26px; font-weight: 700; color: var(--ink-muted); text-align: center; }
+
+        .proof-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 22px;
+        }
+        .proof-card { padding: 20px 24px; }
+        .proof-tag { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }
+        .proof-val { font-family: var(--font-mono); font-size: 34px; font-weight: 700; color: var(--teal); margin: 6px 0 4px 0; letter-spacing: -0.02em; }
+        .proof-val.pos { color: var(--emerald); }
+        .proof-sub { font-size: 16px; color: var(--ink-sec); line-height: 1.35; }
+
+        @keyframes pulseEdge {
+            0%, 100% { stroke-dashoffset: 0; }
+            50% { stroke-dashoffset: 16; }
+        }
+        .cut-edge {
+            stroke-dasharray: 8 6;
+            animation: pulseEdge 3s ease-in-out infinite;
+        }
+
+        /* ===========================================
+           SLIDE 2: PROBLEM & MARKET GAP
+           =========================================== */
+        .s2-body {
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+            height: 730px;
+            justify-content: space-between;
+        }
+        .s2-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+            height: 515px;
+        }
+        .pain-card {
+            padding: 32px 32px 28px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .pain-title {
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1.25;
+            color: var(--ink);
+            letter-spacing: -0.015em;
+        }
+        .clean-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 4px;
+        }
+        .clean-list li {
+            font-size: 19px;
+            line-height: 1.45;
+            color: var(--ink-sec);
+            padding-left: 24px;
+            position: relative;
+        }
+        .clean-list li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            top: 0;
+            font-weight: 800;
+            color: var(--teal);
+        }
+        .clean-list.crimson li::before { color: var(--crimson); }
+        .clean-list.amber li::before { color: var(--amber); }
+        .clean-list.emerald li::before { color: var(--emerald); }
+        .clean-list strong { color: var(--ink); font-weight: 700; }
+
+        .shock-banner {
+            background: var(--ink);
+            border-radius: 18px;
+            padding: 26px 40px;
+            height: 186px;
+            display: grid;
+            grid-template-columns: 340px 1fr 90px 1fr;
+            align-items: center;
+            color: #ffffff;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+        }
+        .shock-meta-kicker {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: #5eead4;
+            letter-spacing: 0.1em;
+        }
+        .shock-meta-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-top: 8px;
+            color: #f8fafc;
+        }
+        .shock-meta-sub {
+            font-size: 16px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+        .shock-metric-label {
+            font-size: 16px;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+        .shock-bad {
+            font-family: var(--font-mono);
+            font-size: 46px;
+            font-weight: 700;
+            color: #fca5a5;
+            letter-spacing: -0.02em;
+        }
+        .shock-good {
+            font-family: var(--font-mono);
+            font-size: 46px;
+            font-weight: 700;
+            color: #5eead4;
+            letter-spacing: -0.02em;
+        }
+        .shock-tag {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 6px;
+            margin-left: 12px;
+            vertical-align: middle;
+        }
+        .shock-tag.bad { background: rgba(239, 68, 68, 0.22); color: #fecaca; }
+        .shock-tag.good { background: rgba(20, 184, 166, 0.24); color: #99f6e4; }
+
+        /* ===========================================
+           SLIDE 3: 4-LAYER ARCHITECTURE PIPELINE
+           =========================================== */
+        .s3-body {
+            height: 730px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .arch-stage {
+            display: grid;
+            grid-template-columns: 310px 44px 330px 44px 610px 56px 366px;
+            align-items: stretch;
+            height: 585px;
+        }
+        .arch-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .arch-arrow-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+            color: var(--teal);
+            font-family: var(--font-mono);
+            font-size: 26px;
+            font-weight: 800;
+        }
+        .src-card {
+            padding: 18px 22px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 6px;
+        }
+        .arch-kicker {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .arch-h {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--ink);
+            line-height: 1.2;
+        }
+        .arch-p {
+            font-size: 16px;
+            color: var(--ink-sec);
+            line-height: 1.38;
+        }
+        .layer1-card {
+            height: 100%;
+            padding: 26px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .mini-chip {
+            background: var(--surface-soft);
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 16px;
+            color: var(--ink-sec);
+            line-height: 1.35;
+        }
+        .mini-chip strong { color: var(--ink); display: block; margin-bottom: 2px; font-size: 16.5px; }
+
+        .layer2-card {
+            height: 186px;
+            padding: 22px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+        }
+        .layer3-card {
+            height: 378px;
+            padding: 22px 26px;
+            border: 2px solid var(--teal);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .sublayer-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .sublayer {
+            border-radius: 10px;
+            padding: 11px 16px;
+            border: 1px solid var(--line);
+            background: var(--surface-soft);
+        }
+        .sublayer.teal { background: var(--teal-soft); border-color: var(--teal-border); }
+        .sublayer.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); }
+        .sublayer-title { font-size: 16.5px; font-weight: 700; color: var(--ink); }
+        .sublayer-desc { font-size: 15px; color: var(--ink-sec); margin-top: 2px; }
+
+        .fc-bridge {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 68px 0 110px 0;
+        }
+        .fc-badge {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--crimson);
+            background: var(--crimson-soft);
+            border: 1px solid var(--crimson-border);
+            padding: 10px 6px;
+            border-radius: 8px;
+            letter-spacing: 0.06em;
+        }
+
+        .layer4-card {
+            height: 382px;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .layer4-card .mini-chip {
+            padding: 9px 13px;
+            font-size: 15px;
+            line-height: 1.3;
+        }
+        .serving-dark {
+            height: 182px;
+            background: var(--ink);
+            color: #ffffff;
+            border-radius: 16px;
+            padding: 22px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 6px;
+        }
+        .eng-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            height: 118px;
+        }
+        .eng-item {
+            background: var(--surface);
+            border: 1.5px solid var(--line);
+            border-left: 6px solid var(--teal);
+            border-radius: 12px;
+            padding: 16px 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .eng-item.crimson { border-left-color: var(--crimson); }
+        .eng-item.emerald { border-left-color: var(--emerald); }
+        .eng-item strong { font-size: 18px; color: var(--ink); }
+        .eng-item span { font-size: 15.5px; color: var(--ink-sec); margin-top: 4px; }
+
+        /* ===========================================
+           SLIDE 4: DATA SCIENCE ALGORITHM MAP
+           =========================================== */
+        .algo-map-body {
+            height: 730px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .algo-head-row {
+            display: grid;
+            grid-template-columns: 300px 675px 245px 1fr;
+            gap: 20px;
+            padding: 12px 24px;
+            background: var(--ink);
+            color: #ffffff;
+            border-radius: 12px;
+            font-family: var(--font-mono);
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+        }
+        .algo-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .algo-row-card {
+            display: grid;
+            grid-template-columns: 300px 675px 245px 1fr;
+            gap: 20px;
+            align-items: center;
+            height: 120px;
+            padding: 16px 24px;
+            border-left: 6px solid var(--teal);
+        }
+        .algo-row-card.r-red { border-left-color: var(--crimson); }
+        .algo-row-card.r-teal { border-left-color: var(--teal); }
+        .algo-row-card.r-green { border-left-color: var(--emerald); }
+        .algo-row-card.r-amber { border-left-color: var(--amber); }
+        .algo-prob-kicker {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--ink-muted);
+            letter-spacing: 0.06em;
+        }
+        .algo-prob-title {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--ink);
+            margin-top: 4px;
+            line-height: 1.22;
+        }
+        .algo-chip-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .algo-chip {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: var(--surface-soft);
+            border: 1.5px solid #cbd5e1;
+            color: var(--ink);
+        }
+        .algo-chip.hi {
+            background: var(--teal-soft);
+            border-color: var(--teal-border);
+            color: var(--teal-deep);
+        }
+        .algo-chip.ban {
+            background: var(--crimson-soft);
+            border-color: var(--crimson-border);
+            color: var(--crimson);
+        }
+        .algo-where-tab {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--teal);
+        }
+        .algo-where-mod {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--ink-muted);
+            margin-top: 4px;
+        }
+        .algo-out-val {
+            font-family: var(--font-mono);
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .algo-out-sub {
+            font-size: 14.5px;
+            color: var(--ink-sec);
+            margin-top: 3px;
+            line-height: 1.3;
+        }
+
+        /* ===========================================
+           SLIDE 5: EXPERIMENTAL RESULTS & MULTI-TIER VERIFICATION
+           =========================================== */
+        .s4-grid {
+            display: grid;
+            grid-template-columns: 1130px 1fr;
+            gap: 32px;
+            height: 720px;
+            align-items: stretch;
+        }
+        .bench-table-card {
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .bench-table {
+            width: 100%;
+            height: 100%;
+            border-collapse: collapse;
+        }
+        .bench-table th {
+            background: var(--teal);
+            color: #ffffff;
+            font-size: 16.5px;
+            font-weight: 700;
+            text-align: left;
+            padding: 18px 22px;
+        }
+        .bench-table td {
+            padding: 17px 22px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 17.5px;
+            color: var(--ink-sec);
+            vertical-align: middle;
+        }
+        .bench-table tr:nth-child(even) td { background: #fafcfb; }
+        .bench-table tr:last-child td { border-bottom: none; }
+        .bench-table td.col-tier { font-weight: 700; color: var(--ink); width: 245px; }
+        .bench-table td.col-res { font-family: var(--font-mono); font-weight: 700; color: var(--teal); font-size: 17px; }
+        .bench-table td.col-res.pos { color: var(--emerald); }
+
+        .proof-stack {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .hero-stat-card {
+            flex: 1;
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .hs-kicker { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+        .hs-big { font-family: var(--font-mono); font-size: 46px; font-weight: 700; line-height: 1.08; margin: 6px 0 4px 0; }
+        .hs-mid { font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+        .hs-desc { font-size: 16px; color: var(--ink-sec); line-height: 1.38; }
+
+        /* ===========================================
+           SLIDE 5: ATT vs ATC & NET PROFIT REVERSAL
+           =========================================== */
+        .s5-body {
+            height: 730px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1.16fr 1fr 1fr;
+            gap: 26px;
+            height: 552px;
+        }
+        .chart-card {
+            padding: 24px 26px 20px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .chart-head-title { font-size: 21px; font-weight: 800; color: var(--ink); }
+        .chart-head-sub { font-family: var(--font-mono); font-size: 13.5px; color: var(--ink-muted); margin-top: 4px; }
+
+        .takeaway-strip {
+            background: var(--teal-soft);
+            border: 1.5px solid var(--teal-border);
+            border-left: 8px solid var(--teal);
+            border-radius: 16px;
+            padding: 20px 30px;
+            height: 152px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+        }
+        .takeaway-kicker {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--teal);
+            letter-spacing: 0.08em;
+        }
+        .takeaway-text {
+            font-size: 19.5px;
+            line-height: 1.44;
+            color: var(--ink);
+        }
+        .takeaway-text strong { color: var(--teal-deep); }
+
+        /* ===========================================
+           SLIDE 6: LIVE DEMO CHOREOGRAPHY
+           =========================================== */
+        .s6-grid {
+            display: grid;
+            grid-template-columns: 770px 1fr;
+            gap: 36px;
+            height: 720px;
+            align-items: stretch;
+        }
+        .demo-steps {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .demo-step-card {
+            height: 162px;
+            padding: 20px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+            border-left: 6px solid var(--teal);
+        }
+        .demo-step-card.s-red { border-left-color: var(--crimson); }
+        .demo-step-card.s-amber { border-left-color: var(--amber); }
+        .demo-step-card.s-green { border-left-color: var(--emerald); }
+        .ds-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ds-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .ds-num {
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 700;
+            width: 40px;
+            height: 34px;
+            border-radius: 8px;
+            background: var(--surface-soft);
+            border: 1.5px solid var(--line-strong);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink);
+        }
+        .ds-title { font-size: 21px; font-weight: 800; color: var(--ink); }
+        .ds-dur {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--teal);
+            background: var(--teal-soft);
+            border: 1px solid var(--teal-border);
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+        .ds-desc { font-size: 17px; color: var(--ink-sec); line-height: 1.38; }
+
+        .browser-frame {
+            padding: 22px 26px 24px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .browser-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface-soft);
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 16px;
+        }
+        .b-dots { display: flex; gap: 7px; }
+        .b-dot { width: 11px; height: 11px; border-radius: 50%; background: #cbd5e1; }
+        .b-dot:nth-child(1) { background: #f87171; }
+        .b-dot:nth-child(2) { background: #fbbf24; }
+        .b-dot:nth-child(3) { background: #34d399; }
+        .b-url { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--teal); }
+        .screenshot-box {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            height: 515px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .screenshot-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .demo-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .demo-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            font-family: var(--font-mono);
+            font-size: 15.5px;
+            font-weight: 700;
+            padding: 14px 18px;
+            border-radius: 10px;
+            transition: transform 0.15s ease;
+        }
+        .demo-btn.primary { background: var(--teal); color: #ffffff; }
+        .demo-btn.secondary { background: var(--teal-soft); border: 1.5px solid var(--teal-border); color: var(--teal); }
+        .demo-btn:hover { transform: translateY(-2px); }
+
+        /* ===========================================
+           SLIDE 7: DEPLOYMENT ROADMAP & SME VERTICALS
+           =========================================== */
+        .s7-body {
+            height: 725px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .deploy-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+            height: 515px;
+        }
+        .deploy-card {
+            padding: 32px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .verticals-bar {
+            height: 182px;
+            background: var(--surface);
+            border: 1.5px solid var(--line);
+            border-left: 8px solid var(--teal);
+            border-radius: 16px;
+            padding: 22px 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .verticals-kicker {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--teal);
+            letter-spacing: 0.08em;
+        }
+        .verticals-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+        }
+        .v-item {
+            background: var(--surface-soft);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 18px;
+        }
+        .v-item strong {
+            display: block;
+            font-size: 18px;
+            color: var(--ink);
+            margin-bottom: 4px;
+        }
+        .v-item span {
+            font-size: 15px;
+            color: var(--ink-sec);
+        }
+
+        /* ===========================================
+           SLIDE 8: STANDALONE THANK YOU & Q&A FINALE
+           =========================================== */
+        .ty-center {
+            height: 615px;
+            background: linear-gradient(135deg, var(--teal) 0%, #0d655e 55%, var(--ink) 100%);
+            border-radius: 26px;
+            padding: 56px 76px;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 24px;
+            box-shadow: 0 24px 56px rgba(15, 118, 110, 0.22);
+            position: relative;
+            overflow: hidden;
+        }
+        .ty-center::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+            background-size: 56px 56px;
+            pointer-events: none;
+        }
+        .ty-kicker {
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            color: #99f6e4;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(153, 246, 228, 0.35);
+            padding: 9px 24px;
+            border-radius: 999px;
+            z-index: 1;
+        }
+        .ty-brand {
+            font-family: var(--font-display);
+            font-size: 40px;
+            font-weight: 700;
+            color: #ffffff;
+            z-index: 1;
+        }
+        .ty-brand em {
+            font-style: italic;
+            color: #5eead4;
+        }
+        .ty-title {
+            font-family: var(--font-display);
+            font-size: 66px;
+            font-weight: 700;
+            line-height: 1.12;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            max-width: 1380px;
+            z-index: 1;
+        }
+        .ty-sub {
+            font-size: 24px;
+            line-height: 1.45;
+            color: #e2f8f5;
+            max-width: 1180px;
+            z-index: 1;
+        }
+        .ty-links-row {
+            display: flex;
+            gap: 20px;
+            margin-top: 8px;
+            z-index: 1;
+        }
+        .ty-link-pill {
+            text-decoration: none;
+            font-family: var(--font-mono);
+            font-size: 17px;
+            font-weight: 700;
+            padding: 14px 28px;
+            border-radius: 999px;
+            background: #ffffff;
+            color: var(--teal-deep);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+        }
+        .ty-link-pill.ghost {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1.5px solid rgba(255, 255, 255, 0.34);
+            color: #ffffff;
+        }
+        .ty-recap-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+        }
+        .ty-recap-card {
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .ty-recap-num {
+            font-family: var(--font-mono);
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--teal);
+        }
+        .ty-recap-label {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--ink-sec);
+            text-align: right;
+        }
+
+        /* ===========================================
+           SLIDES 8 & 9: Q&A APPENDIX CARDS
+           =========================================== */
+        .qa-two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 34px;
+            height: 715px;
+        }
+        .qa-three-col {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+            height: 715px;
+        }
+        .qa-card {
+            padding: 34px 36px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .formula-pill {
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 700;
+            background: var(--surface-soft);
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px 20px;
+            color: var(--teal-deep);
+        }
+
+        /* ===========================================
+           ENTRANCE ANIMATIONS
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .d1 { transition-delay: 0.06s; }
+        .d2 { transition-delay: 0.15s; }
+        .d3 { transition-delay: 0.24s; }
+        .d4 { transition-delay: 0.33s; }
+
+        body.instant-capture .reveal {
+            opacity: 1 !important;
+            transform: none !important;
+            transition: none !important;
+        }
+
+        /* ===========================================
+           PRESENTER CHROME OUTSIDE 1920x1080 STAGE
+           =========================================== */
+        .control-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 7px 14px;
+            border-radius: 999px;
+            color: #f8fafc;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+        .ctrl-btn {
+            background: transparent;
+            border: none;
+            color: #e2e8f0;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 6px;
+            transition: background 0.15s ease;
+        }
+        .ctrl-btn:hover { background: rgba(255, 255, 255, 0.14); color: #5eead4; }
+
+        /* Speaker Notes Teleprompter Drawer (toggle with N) */
+        .notes-drawer {
+            position: fixed;
+            left: 50%;
+            bottom: 72px;
+            transform: translateX(-50%);
+            width: min(860px, 92vw);
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(153, 246, 228, 0.32);
+            border-radius: 14px;
+            padding: 18px 24px;
+            color: #f1f5f9;
+            font-family: var(--font-sans);
+            font-size: 15px;
+            line-height: 1.55;
+            z-index: 1001;
+            display: none;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+        }
+        .notes-drawer.open { display: block; }
+        .notes-drawer-head {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: #5eead4;
+            letter-spacing: 0.08em;
+            margin-bottom: 6px;
+        }
+
+        /* ===========================================
+           INLINE EDITING (JS HOVER WITH 400MS DELAY)
+           Do NOT use CSS ~ sibling selector
+           =========================================== */
+        .edit-hotzone {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 80px;
+            height: 80px;
+            z-index: 10000;
+            cursor: pointer;
+        }
+        .edit-toggle {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            background: rgba(15, 23, 42, 0.9);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 10001;
+        }
+        .edit-toggle.show,
+        .edit-toggle.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .edit-toggle.active {
+            background: var(--teal);
+            border-color: var(--teal-border);
+        }
+        body.editing-active [contenteditable="true"] {
+            outline: 1.5px dashed rgba(15, 118, 110, 0.55);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Inline Edit Hotzone & Button (outside stage) -->
+    <div class="edit-hotzone" id="editHotzone" aria-label="Bật chế độ sửa chữ"></div>
+    <button class="edit-toggle" id="editToggle" title="Chế độ sửa trực tiếp (Phím E · Ctrl+S lưu file)">✎ Sửa chữ (E)</button>
+
+    <!-- Fixed 16:9 Stage Viewport -->
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- ===================================================
+                 SLIDE 1: TRANG BÌA
+                 =================================================== -->
+            <section class="slide active visible" data-page="01 / 09" data-notes="[0:00 – 0:18 | 18 GIÂY] Kính chào Quý Hội đồng Giám khảo, em đại diện đội C36 trình bày đề tài CausalShield. CausalShield không thay thế phần mềm bán hàng như KiotViet hay Power BI — mà là mảnh ghép trí tuệ nhân quả giúp doanh nghiệp SME thu hẹp khoảng cách công nghệ với Uber và Booking.com ngay trên dữ liệu POS sẵn có, giải quyết 2 mục tiêu: cảnh báo sớm sụt giảm có bảo chứng và tối ưu khuyến mãi sinh lời thật.">
+                <!-- Speaker Notes: Trang bìa & Định vị 1 câu -->
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+
+                    <header class="topbar reveal d1">
+                        <div class="badge-group">
+                            <span class="pill pill-teal">HUTECH IT GOT TALENT · BẢNG C: KHOA HỌC DỮ LIỆU · ĐỘI C36</span>
+                        </div>
+                        <div class="pill pill-outline">
+                            <span class="pulse-dot"></span>
+                            <span>causalshield.streamlit.app · 01 / 09</span>
+                        </div>
+                    </header>
+
+                    <div class="hero-split">
+                        <div>
+                            <h1 class="brand-mark reveal d2">Causal<em>Shield</em></h1>
+                            <p class="vn-title reveal d2">
+                                Trí Tuệ Nhân Quả Dữ Liệu Bán Hàng: Tối Ưu Khuyến Mãi &amp; Cảnh Báo Sụt Giảm Cho Doanh Nghiệp SME
+                            </p>
+                            <div class="quote-ledger reveal d3">
+                                “Không thay thế phần mềm bán hàng POS/BI — CausalShield là <strong>mảnh ghép trí tuệ nhân quả</strong> giúp SME thu hẹp khoảng cách công nghệ với Uber &amp; Booking.com ngay trên dữ liệu hóa đơn sẵn có.”
+                            </div>
+                        </div>
+
+                        <div class="card card-top-teal dag-panel reveal d3">
+                            <div class="dag-panel-head">
+                                <span>TEMPORAL CAUSAL GRAPH · DO-CALCULUS</span>
+                                <span style="color: var(--teal);">34 / 103 CẠNH</span>
+                            </div>
+                            <div class="dag-svg-wrap">
+                                <svg viewBox="0 0 560 226" width="100%" height="212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Đồ thị nhân quả Z, T, Y">
+                                    <defs>
+                                        <marker id="arrTeal1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+                                            <path d="M0,0 L9,4.5 L0,9 Z" fill="#0f766e"/>
+                                        </marker>
+                                        <marker id="arrRed1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+                                            <path d="M0,0 L9,4.5 L0,9 Z" fill="#b91c1c"/>
+                                        </marker>
+                                    </defs>
+                                    <line x1="255" y1="62" x2="132" y2="150" stroke="#b91c1c" stroke-width="2.6" class="cut-edge" marker-end="url(#arrRed1)"/>
+                                    <text x="150" y="96" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="#b91c1c">cắt nhiễu do(T)</text>
+                                    <line x1="305" y1="62" x2="428" y2="150" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrTeal1)"/>
+                                    <line x1="175" y1="176" x2="382" y2="176" stroke="#0f766e" stroke-width="4" marker-end="url(#arrTeal1)"/>
+                                    <text x="278" y="164" text-anchor="middle" font-family="JetBrains Mono" font-size="14" font-weight="700" fill="#0f766e">CATE(x) ≈ ITE</text>
+
+                                    <rect x="175" y="16" width="210" height="46" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+                                    <text x="280" y="44" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">Z · Lịch sử RFM (Quá khứ)</text>
+
+                                    <rect x="24" y="152" width="150" height="48" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.4"/>
+                                    <text x="99" y="181" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f766e">T · Gửi Voucher</text>
+
+                                    <rect x="386" y="152" width="152" height="48" rx="10" fill="#0f766e"/>
+                                    <text x="462" y="181" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#ffffff">Y · Doanh số</text>
+                                </svg>
+                            </div>
+                            <div class="deconfound-strip">
+                                <div>
+                                    <div class="dc-label">Ảo giác BI trừ ngang</div>
+                                    <div class="dc-bad">+$454,66</div>
+                                </div>
+                                <div class="dc-arrow">→</div>
+                                <div>
+                                    <div class="dc-label">Tác động thật (DML)</div>
+                                    <div class="dc-good">+$7,51/hộ</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="proof-grid reveal d4">
+                        <div class="card proof-card">
+                            <div class="proof-tag">QUY MÔ BIG DATA · DUCKDB</div>
+                            <div class="proof-val">39,6M dòng</div>
+                            <div class="proof-sub">Nén 8 bảng CSV thành 0,37 MB UI Cache</div>
+                        </div>
+                        <div class="card proof-card">
+                            <div class="proof-tag">CONFORMAL EARLY-WARNING</div>
+                            <div class="proof-val">3,92% ≤ 5%</div>
+                            <div class="proof-sub">Báo động giả thấp · Phát hiện sớm 3,2 tuần</div>
+                        </div>
+                        <div class="card proof-card">
+                            <div class="proof-tag">HILLSTROM RCT &amp; 5/5 PHẢN CHỨNG</div>
+                            <div class="proof-val pos">Khử 96,2%</div>
+                            <div class="proof-sub">Lãi thực Holdout +$1.409 (ROI 220%)</div>
+                        </div>
+                        <div class="card proof-card">
+                            <div class="proof-tag">SME CSV &amp; BẢN TIN SÁNG THỨ 2</div>
+                            <div class="proof-val pos">ROI +143%</div>
+                            <div class="proof-sub">Công bằng 4/5 PASS · Xuất 1 trang A4</div>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 2: CÂU CHUYỆN & 2 ĐIỂM MÙ SME
+                 =================================================== -->
+            <section class="slide" data-page="02 / 09" data-notes="[0:18 – 1:03 | 45 GIÂY] Doanh nghiệp SME nào cũng có phần mềm POS, nhưng gặp 2 điểm mù tốn kém. Điểm mù 1: đặt ngưỡng cứng giảm 20% mới báo khiến hàng mùa vụ báo động giả liên tục, hàng ổn định lại báo quá muộn. Điểm mù 2: xếp hạng RFM hay ML dự báo chi tiêu vô tình dồn voucher cho khách VIP vốn tự mua (Sure Things), gây lỗ biên lãi. Bằng chứng trên 2.500 hộ Dunnhumby: BI trừ ngang báo ảo +$454,66/hộ, nhưng sau khử nhiễu tác động thật chỉ +$7,51/hộ (chênh 98,3%). CausalShield mang công nghệ Uplift của Uber/Booking về chạy ngay trên POS lịch sử mà không cần A/B test.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">01 · CÂU CHUYỆN ĐỀ TÀI</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Hai điểm mù đắt giá của SME trên <em>dữ liệu POS sẵn có</em></h2>
+                        <p class="slide-subtitle">Vì sao báo cáo BI và mô hình Machine Learning dự báo truyền thống lại làm doanh nghiệp mất biên lợi nhuận?</p>
+                    </header>
+
+                    <div class="s2-body">
+                        <div class="s2-cards reveal d2">
+                            <div class="card card-top-crimson pain-card">
+                                <div><span class="pill pill-crimson">ĐIỂM MÙ 01 · CẢNH BÁO SỤT GIẢM</span></div>
+                                <h3 class="pain-title">Ngưỡng cứng BI gây bão báo động giả</h3>
+                                <ul class="clean-list crimson">
+                                    <li><strong>Cứng nhắc:</strong> Quy tắc “giảm 20% mới báo” bỏ qua biên độ dao động riêng từng ngành hàng.</li>
+                                    <li><strong>Hệ quả kép:</strong> Hàng mùa vụ báo giả liên tục; hàng chủ lực suy thoái lại phát hiện quá muộn.</li>
+                                    <li><strong>Mù nguyên nhân:</strong> Không chỉ ra yếu tố kéo tụt là trưng bày, tờ rơi hay chu kỳ tuần.</li>
+                                </ul>
+                            </div>
+
+                            <div class="card card-top-amber pain-card">
+                                <div><span class="pill pill-amber">ĐIỂM MÙ 02 · ĐỐT TIỀN KHUYẾN MÃI</span></div>
+                                <h3 class="pain-title">Ảo giác tương quan từ RFM &amp; ML thường</h3>
+                                <ul class="clean-list amber">
+                                    <li><strong>Chọn nhầm VIP:</strong> Đổ mã giảm giá vào nhóm <strong>Sure Things</strong> (khách vốn tự mua) làm mất biên lãi.</li>
+                                    <li><strong>Phản tác dụng:</strong> Gửi tin làm phiền nhóm nhạy cảm quảng cáo (<strong>Sleeping Dogs</strong>).</li>
+                                    <li><strong>Bỏ sót cơ hội:</strong> Bỏ quên nhóm <strong>Persuadables</strong> thực sự chỉ mua thêm nhờ có voucher.</li>
+                                </ul>
+                            </div>
+
+                            <div class="card card-top-teal pain-card">
+                                <div><span class="pill pill-teal">KHOẢNG TRỐNG THỊ TRƯỜNG</span></div>
+                                <h3 class="pain-title">Big Tech có Causal — 99% SME bị bỏ lại</h3>
+                                <ul class="clean-list">
+                                    <li><strong>Chuẩn Big Tech:</strong> Uber (CausalML), Booking.com (-6,5% chi phí/đêm), Wayfair đều dùng Uplift.</li>
+                                    <li><strong>Rào cản SME:</strong> Không thể chạy A/B Test hàng triệu user hay thuê đội Data Scientist riêng.</li>
+                                    <li><strong>CausalShield:</strong> Khử nhiễu &amp; tối ưu nhân quả trực tiếp trên dữ liệu POS lịch sử (0 A/B test).</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="shock-banner reveal d3">
+                            <div>
+                                <div class="shock-meta-kicker">BẰNG CHỨNG THỰC NGHIỆM</div>
+                                <div class="shock-meta-title">Dunnhumby · 2.500 Hộ</div>
+                                <div class="shock-meta-sub">Chiến dịch Campaign 18</div>
+                            </div>
+                            <div>
+                                <div class="shock-metric-label">BI trừ ngang (Naive — Bị nhiễu VIP)</div>
+                                <div>
+                                    <span class="shock-bad">+$454,66/hộ</span>
+                                    <span class="shock-tag bad">ẢO GIÁC</span>
+                                </div>
+                            </div>
+                            <div style="text-align: center; font-family: var(--font-mono); font-size: 36px; color: #5eead4;">→</div>
+                            <div>
+                                <div class="shock-metric-label">Tác động thật sau khử nhiễu (CausalForestDML)</div>
+                                <div>
+                                    <span class="shock-good">+$7,51/hộ</span>
+                                    <span class="shock-tag good">−98,3% ẢO GIÁC</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">02 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 3: SƠ ĐỒ KIẾN TRÚC 4 TẦNG
+                 =================================================== -->
+            <section class="slide" data-page="03 / 09" data-notes="[1:03 – 1:30 | 27 GIÂY] Kiến trúc CausalShield gồm 4 tầng tách rời hoàn toàn giữa xử lý offline và trình diễn, kiểm chứng trên Tam giác 3 nguồn dữ liệu thực (39,6M Dunnhumby, 64K Hillstrom RCT, và CSV KiotViet/UCI Online Retail). Tầng 1 DuckDB chống rò rỉ tuyệt đối; Tầng 2 Cảnh báo sớm Conformal + SHAP; Tầng 3 Khám phá DAG, khử nhiễu DML và phân tích tự ăn thịt kệ hàng; Tầng 4 nối thẳng Filter-Coupled sang Tối ưu rủi ro LCB, tự cân bằng công bằng 4/5 và xuất Bản tin Hành động 1 trang A4 từ bộ Cache chỉ 0,37 MB.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">02 · ĐÓNG GÓP KỸ THUẬT — KIẾN TRÚC HỆ THỐNG</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Kiến trúc 4 Tầng <em>Filter-Coupled</em> &amp; Tách rời Offline/Serving</h2>
+                        <p class="slide-subtitle">Xử lý out-of-core 39,6 triệu dòng trên laptop phổ thông — nối thẳng từ Radar cảnh báo sớm sang Động cơ tối ưu nhân quả</p>
+                    </header>
+
+                    <div class="s3-body">
+                        <div class="arch-stage reveal d2">
+                            <!-- Col 1: Data Sources -->
+                            <div class="arch-col">
+                                <div class="card card-top-ink src-card">
+                                    <span class="arch-kicker" style="color: var(--ink-muted);">DỮ LIỆU BIG DATA</span>
+                                    <div class="arch-h">Dunnhumby 8 CSVs</div>
+                                    <div class="arch-p"><strong>39.609.514</strong> bản ghi · 2.500 hộ · giao dịch &amp; trưng bày 2 năm</div>
+                                </div>
+                                <div class="card card-top-teal src-card" style="background: var(--teal-soft);">
+                                    <span class="arch-kicker" style="color: var(--teal);">SME POS &amp; UCI RETAIL</span>
+                                    <div class="arch-h">KiotViet / UCI CSV</div>
+                                    <div class="arch-p">Tự nhận cột có dấu &amp; UCI 541K · <strong>SHA-256 (0 PII)</strong></div>
+                                </div>
+                                <div class="card card-top-emerald src-card" style="background: var(--emerald-soft);">
+                                    <span class="arch-kicker" style="color: var(--emerald);">ĐỐI CHỨNG CHUẨN VÀNG</span>
+                                    <div class="arch-h">Hillstrom RCT</div>
+                                    <div class="arch-p"><strong>64.000 khách</strong> · 21.307 Holdout độc lập (+$0,8875)</div>
+                                </div>
+                            </div>
+
+                            <div class="arch-arrow-col"><span>→</span><span>→</span><span>→</span></div>
+
+                            <!-- Col 2: Layer 1 -->
+                            <div class="card card-top-teal layer1-card">
+                                <div>
+                                    <span class="arch-kicker" style="color: var(--teal);">TẦNG 1 · BIG DATA ETL</span>
+                                    <div class="arch-h" style="margin-top: 6px;">DuckDB Out-of-Core</div>
+                                </div>
+                                <div class="mini-chip">
+                                    <strong>Quét thẳng ~2 GB CSV</strong>
+                                    Không nạp toàn bộ vào RAM, nén Parquet Snappy siêu gọn.
+                                </div>
+                                <div class="mini-chip">
+                                    <strong>Chống rò rỉ tuyệt đối</strong>
+                                    Khóa cứng <code>DAY &lt; START_DAY</code> &amp; <code>WEEK &lt; start_week</code>.
+                                </div>
+                                <div class="mini-chip">
+                                    <strong>Chuẩn Intent-to-Treat</strong>
+                                    Lấy từ <code>campaign_table</code>; giữ 100% mẫu với nhãn <code>Unknown</code>.
+                                </div>
+                            </div>
+
+                            <div class="arch-arrow-col"><span>→</span><span>→</span></div>
+
+                            <!-- Col 3: Layer 2 + Layer 3 -->
+                            <div class="arch-col">
+                                <div class="card card-top-crimson layer2-card">
+                                    <span class="arch-kicker" style="color: var(--crimson);">TẦNG 2 · RADAR CẢNH BÁO SỚM SỤT GIẢM</span>
+                                    <div class="arch-h">LightGBM + Split Conformal 90% + TreeSHAP</div>
+                                    <div class="arch-p">Dải tin cậy tự co giãn theo ngành hàng · Báo động giả <strong>3,92% (≤ 5%)</strong> · Sớm <strong>3,2 tuần</strong></div>
+                                </div>
+
+                                <div class="card layer3-card">
+                                    <div>
+                                        <span class="arch-kicker" style="color: var(--teal);">TẦNG 3 · TRÁI TIM KHÁM PHÁ &amp; SUY LUẬN NHÂN QUẢ</span>
+                                    </div>
+                                    <div class="sublayer-grid">
+                                        <div class="sublayer teal">
+                                            <div class="sublayer-title">3.0 Temporal Causal Discovery (PC Fisher-z + GES BIC)</div>
+                                            <div class="sublayer-desc">Khóa 3 tầng Z → T → Y · Tinh gọn <strong>34/103 cạnh</strong> · Chủ động bác bỏ LiNGAM</div>
+                                        </div>
+                                        <div class="sublayer">
+                                            <div class="sublayer-title">3A Potential Outcomes &amp; Double ML (DoWhy + EconML)</div>
+                                            <div class="sublayer-desc">Overlap · SMD &lt; 0,10 · Phân rã <strong>ATE / ATT / ATC</strong> &amp; <strong>CATE(x) ≈ ITE</strong> (4 nhóm)</div>
+                                        </div>
+                                        <div class="sublayer emerald">
+                                            <div class="sublayer-title">3B–3C Kiểm chứng Đa tầng &amp; Two-Way FE Cannibalization</div>
+                                            <div class="sublayer-desc">RCT Holdout · <strong>5/5 Refutations</strong> · Cinelli OVB · Ăn mòn chéo kệ hàng</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Filter-Coupled Bridge -->
+                            <div class="fc-bridge">
+                                <span style="color: var(--crimson); font-family: var(--font-mono); font-size: 24px; font-weight: 800;">→</span>
+                                <span class="fc-badge">FILTER-COUPLED</span>
+                                <span style="color: var(--teal); font-family: var(--font-mono); font-size: 24px; font-weight: 800;">→</span>
+                            </div>
+
+                            <!-- Col 4: Layer 4 + Compact Serving -->
+                            <div class="arch-col">
+                                <div class="card card-top-emerald layer4-card">
+                                    <div>
+                                        <span class="arch-kicker" style="color: var(--emerald);">TẦNG 4 · RA QUYẾT ĐỊNH</span>
+                                        <div class="arch-h" style="margin-top: 4px;">Tối ưu &amp; Bản tin A4</div>
+                                    </div>
+                                    <div class="mini-chip">
+                                        <strong>Mean &amp; LCB Optimizer</strong>
+                                        ROI Thận trọng LCB đạt <strong>76,9%</strong>.
+                                    </div>
+                                    <div class="mini-chip">
+                                        <strong>Fairness 4/5 Rebalancer</strong>
+                                        Chuyển <strong>WARN → PASS</strong> (tốn 1,02% lãi).
+                                    </div>
+                                    <div class="mini-chip">
+                                        <strong>Bản tin Sáng Thứ 2 (A4)</strong>
+                                        Xuất 3 đầu việc PDF + CSV Zalo.
+                                    </div>
+                                </div>
+
+                                <div class="serving-dark">
+                                    <span class="arch-kicker" style="color: #5eead4;">TRÌNH DIỄN TỨC THÌ</span>
+                                    <div style="font-family: var(--font-mono); font-size: 28px; font-weight: 700; color: #fff;">UI Cache 0,37 MB</div>
+                                    <div style="font-size: 15.5px; color: #cbd5e1; line-height: 1.35;">Streamlit Cloud 5 Tab · 0 Live Training · <strong>53/53 Test PASS</strong></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="eng-strip reveal d3">
+                            <div class="eng-item">
+                                <strong>Kỷ luật chống rò rỉ dữ liệu</strong>
+                                <span>Tách bạch hoàn toàn cửa sổ quá khứ Z, ngày mở chiến dịch T và doanh số sau 1 tháng Y.</span>
+                            </div>
+                            <div class="eng-item crimson">
+                                <strong>Giải bài toán ngược an toàn</strong>
+                                <span>Bác bỏ LiNGAM tuyến tính trên biến treated nhị phân để chặn mũi tên ngược vô lý.</span>
+                            </div>
+                            <div class="eng-item emerald">
+                                <strong>Tối ưu cho hạ tầng SME</strong>
+                                <span>Không cần GPU · Đọc cache trong vài chục mili-giây trên Cloud 1 GB RAM.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">03 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 4: BẢN ĐỒ THUẬT TOÁN KHOA HỌC DỮ LIỆU
+                 =================================================== -->
+            <section class="slide" data-page="04 / 09" data-notes="[1:30 – 1:58 | 28 GIÂY] Để Hội đồng thấy rõ chiều sâu Khoa học Dữ liệu, đây là Bản đồ 15 thuật toán nhóm đã nghiên cứu và đặt đúng vị trí: (1) Ở Tab 1 dùng LightGBM chuẩn hóa + Locally-Adaptive Split Conformal + TreeSHAP; (2) Ở Tab 2 khám phá DAG bằng Bất đối xứng thời gian, GES BIC và PC Fisher-z, chủ động bác bỏ LiNGAM; (3) Khử nhiễu bằng Spline Propensity Overlap, LinearDML và CausalForestDML; (4) Kiểm chứng bằng 5/5 Refutations, độ nhạy biến ẩn Cinelli-Hazlett OVB và mô hình kinh tế lượng Two-Way Fixed Effects đo tự ăn thịt kệ hàng; (5) Ở Tab 3–5 tối ưu thận trọng LCB, cân bằng công bằng Lyapunov 4/5 và xuất Bản tin Hành động A4.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">02 · ĐÓNG GÓP KỸ THUẬT — BẢN ĐỒ THUẬT TOÁN KHOA HỌC DỮ LIỆU</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Bản đồ Thuật toán: <em>Nghiên cứu gì</em> &amp; <em>Đặt ở đâu</em> trong Hệ thống</h2>
+                        <p class="slide-subtitle">Mỗi thuật toán giải quyết đúng 1 bài toán thống kê cụ thể — gắn trực tiếp vào từng Tầng xử lý và từng Tab giao diện</p>
+                    </header>
+
+                    <div class="algo-map-body reveal d2">
+                        <div class="algo-head-row">
+                            <span>BÀI TOÁN CỐT LÕI</span>
+                            <span>THUẬT TOÁN KHOA HỌC DỮ LIỆU ÁP DỤNG</span>
+                            <span>VỊ TRÍ TRONG HỆ THỐNG</span>
+                            <span>BẢO CHỨNG ĐẦU RA</span>
+                        </div>
+
+                        <div class="algo-rows">
+                            <div class="card algo-row-card r-red">
+                                <div>
+                                    <div class="algo-prob-kicker">01 · CHUỖI THỜI GIAN</div>
+                                    <div class="algo-prob-title">Cảnh báo Sụt giảm</div>
+                                </div>
+                                <div class="algo-chip-wrap">
+                                    <span class="algo-chip">Normalized LightGBM</span>
+                                    <span class="algo-chip hi">Locally-Adaptive Split Conformal</span>
+                                    <span class="algo-chip">TreeSHAP</span>
+                                </div>
+                                <div>
+                                    <div class="algo-where-tab">Tầng 2 · Tab 1</div>
+                                    <div class="algo-where-mod">forecasting.py</div>
+                                </div>
+                                <div>
+                                    <div class="algo-out-val" style="color: var(--crimson);">Báo giả 3,92% ≤ 5%</div>
+                                    <div class="algo-out-sub">Phát hiện sớm 3,2 tuần + gốc rễ</div>
+                                </div>
+                            </div>
+
+                            <div class="card algo-row-card r-teal">
+                                <div>
+                                    <div class="algo-prob-kicker">02 · CAUSAL DISCOVERY</div>
+                                    <div class="algo-prob-title">Khám phá Đồ thị DAG</div>
+                                </div>
+                                <div class="algo-chip-wrap">
+                                    <span class="algo-chip hi">Time Asymmetry (Z→T→Y)</span>
+                                    <span class="algo-chip">GES (Occam BIC)</span>
+                                    <span class="algo-chip">PC Fisher-z</span>
+                                    <span class="algo-chip ban">✕ Bác bỏ LiNGAM</span>
+                                </div>
+                                <div>
+                                    <div class="algo-where-tab">Tầng 3.0 · Tab 2</div>
+                                    <div class="algo-where-mod">causal_discovery.py</div>
+                                </div>
+                                <div>
+                                    <div class="algo-out-val" style="color: var(--teal);">34 / 103 cạnh giữ lại</div>
+                                    <div class="algo-out-sub">Chỉ đích danh 3 True Confounders</div>
+                                </div>
+                            </div>
+
+                            <div class="card algo-row-card r-teal">
+                                <div>
+                                    <div class="algo-prob-kicker">03 · CAUSAL EFFECT</div>
+                                    <div class="algo-prob-title">Khử nhiễu &amp; Ước lượng</div>
+                                </div>
+                                <div class="algo-chip-wrap">
+                                    <span class="algo-chip">Spline Logit Overlap</span>
+                                    <span class="algo-chip">Hájek IPW</span>
+                                    <span class="algo-chip hi">LinearDML</span>
+                                    <span class="algo-chip hi">CausalForestDML</span>
+                                </div>
+                                <div>
+                                    <div class="algo-where-tab">Tầng 3A · Tab 2–3</div>
+                                    <div class="algo-where-mod">causal_core.py</div>
+                                </div>
+                                <div>
+                                    <div class="algo-out-val" style="color: var(--teal);">SMD 1,50 → 0,10</div>
+                                    <div class="algo-out-sub">Phân rã ATE · ATT · ATC · ITE (CI 90%)</div>
+                                </div>
+                            </div>
+
+                            <div class="card algo-row-card r-green">
+                                <div>
+                                    <div class="algo-prob-kicker">04 · HẬU KIỂM &amp; KỆ HÀNG</div>
+                                    <div class="algo-prob-title">Phản chứng &amp; Tự ăn thịt</div>
+                                </div>
+                                <div class="algo-chip-wrap">
+                                    <span class="algo-chip hi">5/5 DoWhy + DML Refuters</span>
+                                    <span class="algo-chip">Cinelli-Hazlett OVB</span>
+                                    <span class="algo-chip hi">Two-Way Fixed Effects (Store+Week)</span>
+                                </div>
+                                <div>
+                                    <div class="algo-where-tab">Tầng 3B–C · Tab 2</div>
+                                    <div class="algo-where-mod">cannibalization.py</div>
+                                </div>
+                                <div>
+                                    <div class="algo-out-val" style="color: var(--emerald);">RCT Lãi thực +$1.409</div>
+                                    <div class="algo-out-sub">Bóc tách ăn mòn chéo nhãn (TB 35%)</div>
+                                </div>
+                            </div>
+
+                            <div class="card algo-row-card r-amber">
+                                <div>
+                                    <div class="algo-prob-kicker">05 · QUYẾT ĐỊNH &amp; ĐẠO ĐỨC</div>
+                                    <div class="algo-prob-title">Tối ưu, Công bằng &amp; A4</div>
+                                </div>
+                                <div class="algo-chip-wrap">
+                                    <span class="algo-chip hi">LCB Lower-Bound Policy</span>
+                                    <span class="algo-chip hi">Lyapunov 4/5 Rebalancer</span>
+                                    <span class="algo-chip">SHA-256 + A4 Brief Engine</span>
+                                </div>
+                                <div>
+                                    <div class="algo-where-tab">Tầng 4 · Tab 3–5</div>
+                                    <div class="algo-where-mod">optimizer · brief_exporter</div>
+                                </div>
+                                <div>
+                                    <div class="algo-out-val" style="color: var(--emerald);">WARN → PASS (1,02%)</div>
+                                    <div class="algo-out-sub">ROI LCB 76,9% · Xuất Bản tin Thứ 2</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">04 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 5: BẢNG KẾT QUẢ THỰC NGHIỆM
+                 =================================================== -->
+            <section class="slide" data-page="05 / 09" data-notes="[1:58 – 2:28 | 30 GIÂY] Không chạy A/B test thì làm sao chắc chắn kết quả nhân quả này đúng? Bảng thực nghiệm đa tầng chứng minh: (1) Trên 21.307 khách Holdout độc lập của Hillstrom RCT, CausalShield không chỉ khử 96,2% sai lệch ATE mà còn đạt lãi ròng thực tế không vòng vo +$1.409 (ROI 220,4%) ở ngân sách 20%, vượt cả RFM và PredictiveML. (2) Vượt trọn 5/5 phản chứng DoWhy + LinearDML và kiểm định biến ẩn Cinelli-Hazlett. (3) Mô hình Two-Way Fixed Effects bóc tách ăn mòn kệ hàng (Bánh mì 82%, Nước ngọt 39%, Sữa tươi Halo dương). (4) Tự cân bằng công bằng 4/5 từ WARN sang PASS chỉ đánh đổi đúng $14,12 (1,02% lãi tối đa).">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">02 · ĐÓNG GÓP KỸ THUẬT — KẾT QUẢ THỰC NGHIỆM</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Bảng Kết quả Thực nghiệm &amp; <em>Kiểm chứng Không Vòng vo</em></h2>
+                        <p class="slide-subtitle">Đo kiểm độc lập trên 39,6M bản ghi Dunnhumby, 21.307 khách Holdout Hillstrom RCT, UCI Online Retail &amp; Benchmark SME VNĐ</p>
+                    </header>
+
+                    <div class="s4-grid reveal d2">
+                        <div class="card bench-table-card">
+                            <table class="bench-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tầng / Kiểm chứng</th>
+                                        <th>Baseline / Đối chứng</th>
+                                        <th>Kết quả CausalShield</th>
+                                        <th>Ý nghĩa Khoa học</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="col-tier">1. Big Data &amp; Conformal</td>
+                                        <td>~2 GB CSV · Ngưỡng cứng BI</td>
+                                        <td class="col-res">0,37 MB · Báo giả 3,92%</td>
+                                        <td>sMAPE 19,1% &lt; Naive · sớm 3,2 tuần</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="col-tier">2. Discovery &amp; DML</td>
+                                        <td>103 cạnh · BI Naive +$454,66</td>
+                                        <td class="col-res">34 cạnh · ATE +$7,51</td>
+                                        <td>SMD 1,50 → 0,10 · Cinelli OVB Bound</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="col-tier">3. Phản chứng Kép</td>
+                                        <td>Placebo · Common · Subset 80%</td>
+                                        <td class="col-res pos">5 / 5 PASSED (p &gt; 0,45)</td>
+                                        <td>Kiểm chứng cả OLS lẫn LinearDML</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="col-tier">4. Hillstrom RCT (64K)</td>
+                                        <td>Holdout thật +$0,8875 (n=21.307)</td>
+                                        <td class="col-res pos">Khử 96,2% · Lãi +$1.409</td>
+                                        <td>Lãi thực Top 20% vượt RFM &amp; ML (ROI 220%)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="col-tier">5. Tự ăn thịt Kệ hàng</td>
+                                        <td>3.526 store-weeks / ngành</td>
+                                        <td class="col-res">Ăn mòn chéo TB 35,0%</td>
+                                        <td>Bánh mì 82% · Nước ngọt 39% · Sữa Halo +</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="col-tier">6. Công bằng 4/5 &amp; QA</td>
+                                        <td>Tối ưu thường bị WARN (DI 0,38)</td>
+                                        <td class="col-res pos">WARN → PASS (chỉ 1,02%)</td>
+                                        <td>Đánh đổi $14,12 · 0 PII · 53/53 Test PASS</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="proof-stack reveal d3">
+                            <div class="card card-top-emerald hero-stat-card">
+                                <div class="hs-kicker" style="color: var(--emerald);">LÃI THỰC KHÔNG VÒNG VO TRÊN HOLDOUT RCT</div>
+                                <div class="hs-big" style="color: var(--emerald);">+$1.409</div>
+                                <div class="hs-mid">ROI thực tế +220,4% @ Ngân sách 20%</div>
+                                <div class="hs-desc">Đo trực tiếp từ Y_hold[T=1] − Y_hold[T=0] trên 21.307 khách độc lập: vượt RFM (+$1.304) và PredictiveML (+$825).</div>
+                            </div>
+
+                            <div class="card card-top-teal hero-stat-card">
+                                <div class="hs-kicker" style="color: var(--teal);">PHẢN CHỨNG KÉP &amp; TWO-WAY FIXED EFFECTS</div>
+                                <div class="hs-big" style="color: var(--teal);">5 / 5 PASS</div>
+                                <div class="hs-mid">DoWhy OLS + Orthogonal LinearDML</div>
+                                <div class="hs-desc">Kèm mô hình kinh tế lượng Store + Week FE bóc tách chính xác ngành tự ăn thịt nặng (82%) với ngành lan tỏa Halo.</div>
+                            </div>
+
+                            <div class="card card-top-amber hero-stat-card">
+                                <div class="hs-kicker" style="color: var(--amber);">CHI PHÍ ĐÁNH ĐỔI CÔNG BẰNG (PRICE OF FAIRNESS)</div>
+                                <div class="hs-big" style="color: var(--emerald);">Chỉ 1,02%</div>
+                                <div class="hs-mid">($14,12) để chuyển toàn bộ WARN → PASS</div>
+                                <div class="hs-desc">Thuật toán Lyapunov nâng Disparate Impact mọi nhóm Tuổi &amp; Thu nhập vượt chuẩn 0,80 mà vẫn giữ lãi +$1.376,60.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">05 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 6: ATT vs ATC & LỢI NHUẬN RÒNG
+                 =================================================== -->
+            <section class="slide" data-page="06 / 09" data-notes="[2:28 – 2:53 | 25 GIÂY] Phát hiện quản trị đắt giá nhất khi phân rã Potential Outcomes: nhóm đã gửi mã đợt trước (T=1) chỉ đạt ATT +$4,90, dưới hòa vốn $16,67 vì phát nhiều cho VIP tự mua; trong khi nhóm bị bỏ quên (T=0) có ATC tới +$11,47 — gấp 2,34 lần và chứa 69,9% khách Persuadables! Nhờ đó CausalShield đảo chiều sang lãi ròng +$1.391 (bật chế độ thận trọng LCB đẩy ROI vọt lên 76,9%), và đạt +4,30 triệu đồng (ROI +143%) trên bộ chuẩn SME Việt Nam!">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">02 · ĐÓNG GÓP KỸ THUẬT — GIÁ TRỊ QUẢN TRỊ &amp; TÀI CHÍNH</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Phát hiện cốt lõi từ <em>ATT vs. ATC</em> &amp; Đảo chiều Lợi nhuận</h2>
+                        <p class="slide-subtitle">Phân rã khung Kết quả Tiềm năng (Potential Outcomes) giải thích chính xác vì sao chiến dịch cũ lỗ và cơ hội nằm ở đâu</p>
+                    </header>
+
+                    <div class="s5-body">
+                        <div class="charts-row reveal d2">
+                            <!-- Panel 1: ATT / ATE / ATC SVG Chart -->
+                            <div class="card card-top-teal chart-card">
+                                <div>
+                                    <div class="chart-head-title">1. Phân rã ATT · ATE · ATC ($/hộ)</div>
+                                    <div class="chart-head-sub">Dunnhumby 2.500 hộ · Hòa vốn $16,67</div>
+                                </div>
+                                <svg viewBox="0 0 540 390" width="100%" height="415" xmlns="http://www.w3.org/2000/svg">
+                                    <!-- Grid lines -->
+                                    <line x1="56" y1="320" x2="515" y2="320" stroke="#cbd5e1" stroke-width="1.5"/>
+                                    <line x1="56" y1="245" x2="515" y2="245" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="56" y1="170" x2="515" y2="170" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="56" y1="95" x2="515" y2="95" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <text x="46" y="325" text-anchor="end" font-family="JetBrains Mono" font-size="13" fill="#64748b">$0</text>
+                                    <text x="46" y="250" text-anchor="end" font-family="JetBrains Mono" font-size="13" fill="#64748b">$5</text>
+                                    <text x="46" y="175" text-anchor="end" font-family="JetBrains Mono" font-size="13" fill="#64748b">$10</text>
+                                    <text x="46" y="100" text-anchor="end" font-family="JetBrains Mono" font-size="13" fill="#64748b">$15</text>
+
+                                    <!-- Break-even line $16.67 -> y = 320 - 16.67*15 = 70 -->
+                                    <line x1="56" y1="70" x2="515" y2="70" stroke="#b91c1c" stroke-width="2.4" stroke-dasharray="8 5"/>
+                                    <text x="64" y="56" font-family="Be Vietnam Pro" font-size="14" font-weight="700" fill="#b91c1c">Ngưỡng hòa vốn $16,67 (ATT đang lỗ biên lãi)</text>
+
+                                    <!-- ATT = +$4.90 (h=73.5) -->
+                                    <rect x="88" y="246.5" width="92" height="73.5" rx="6" fill="#b45309"/>
+                                    <text x="134" y="218" text-anchor="middle" font-family="JetBrains Mono" font-size="20" font-weight="700" fill="#b45309">+$4,90</text>
+                                    <text x="134" y="237" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" font-weight="600" fill="#475569">dưới hòa vốn</text>
+                                    <text x="134" y="346" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">ATT (T=1)</text>
+                                    <text x="134" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" fill="#64748b">Đã gửi mã</text>
+
+                                    <!-- ATE = +$7.51 (h=112.6) -->
+                                    <rect x="240" y="207.4" width="92" height="112.6" rx="6" fill="#0f766e"/>
+                                    <text x="286" y="179" text-anchor="middle" font-family="JetBrains Mono" font-size="20" font-weight="700" fill="#0f766e">+$7,51</text>
+                                    <text x="286" y="198" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" font-weight="600" fill="#475569">n = 1.649 hộ</text>
+                                    <text x="286" y="346" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">ATE</text>
+                                    <text x="286" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" fill="#64748b">Toàn tệp</text>
+
+                                    <!-- ATC = +$11.47 (h=172) -->
+                                    <rect x="392" y="148" width="92" height="172" rx="6" fill="#15803d"/>
+                                    <text x="438" y="103" text-anchor="middle" font-family="JetBrains Mono" font-size="21" font-weight="700" fill="#15803d">+$11,47</text>
+                                    <text x="438" y="122" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" font-weight="700" fill="#15803d">gấp 2,34× ATT</text>
+                                    <text x="438" y="139" text-anchor="middle" font-family="Be Vietnam Pro" font-size="12.5" font-weight="600" fill="#475569">69,9% Persuadables</text>
+                                    <text x="438" y="346" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">ATC (T=0)</text>
+                                    <text x="438" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="13" fill="#64748b">Bị bỏ quên</text>
+                                </svg>
+                            </div>
+
+                            <!-- Panel 2: Benchmark Net Profit -->
+                            <div class="card card-top-emerald chart-card">
+                                <div>
+                                    <div class="chart-head-title">2. Lãi ròng: Benchmark ($)</div>
+                                    <div class="chart-head-sub">Ngân sách $3.750 · Biên 30% · Voucher $5</div>
+                                </div>
+                                <svg viewBox="0 0 460 390" width="100%" height="415" xmlns="http://www.w3.org/2000/svg">
+                                    <!-- Zero baseline at y=135 (scale: $1000 = 42px) -->
+                                    <line x1="36" y1="51" x2="440" y2="51" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="219" x2="440" y2="219" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="303" x2="440" y2="303" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="135" x2="440" y2="135" stroke="#0f172a" stroke-width="2"/>
+
+                                    <!-- CausalShield +$1,391 (h=58.4 upward) -->
+                                    <rect x="62" y="76.6" width="84" height="58.4" rx="6" fill="#15803d"/>
+                                    <text x="104" y="45" text-anchor="middle" font-family="JetBrains Mono" font-size="19" font-weight="700" fill="#15803d">+$1.391</text>
+                                    <text x="104" y="65" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="#15803d">ROI +40,7%</text>
+                                    <text x="104" y="362" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">CausalShield</text>
+
+                                    <!-- RFM -$4,010 (h=168.4 downward) -->
+                                    <rect x="196" y="135" width="84" height="168.4" rx="6" fill="#b91c1c"/>
+                                    <text x="238" y="326" text-anchor="middle" font-family="JetBrains Mono" font-size="18.5" font-weight="700" fill="#b91c1c">-$4.010</text>
+                                    <text x="238" y="344" text-anchor="middle" font-family="JetBrains Mono" font-size="12.5" font-weight="700" fill="#b91c1c">ROI -106,9%</text>
+                                    <text x="238" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="14.5" font-weight="700" fill="#475569">RFM (Tặng VIP)</text>
+
+                                    <!-- PredictiveML -$3,808 (h=159.9 downward) -->
+                                    <rect x="330" y="135" width="84" height="159.9" rx="6" fill="#475569"/>
+                                    <text x="372" y="318" text-anchor="middle" font-family="JetBrains Mono" font-size="18.5" font-weight="700" fill="#334155">-$3.808</text>
+                                    <text x="372" y="336" text-anchor="middle" font-family="JetBrains Mono" font-size="12.5" font-weight="700" fill="#475569">ROI -101,6%</text>
+                                    <text x="372" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="14.5" font-weight="700" fill="#475569">Predictive ML</text>
+                                </svg>
+                            </div>
+
+                            <!-- Panel 3: SME Vietnam Net Profit -->
+                            <div class="card card-top-teal chart-card">
+                                <div>
+                                    <div class="chart-head-title">3. Lãi ròng: SME Việt Nam (VNĐ)</div>
+                                    <div class="chart-head-sub">Ngân sách 3 Tr đ · Biên 35% · Voucher 40K</div>
+                                </div>
+                                <svg viewBox="0 0 460 390" width="100%" height="415" xmlns="http://www.w3.org/2000/svg">
+                                    <!-- Zero baseline at y=185 (scale: 1M = 28px) -->
+                                    <line x1="36" y1="73" x2="440" y2="73" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="129" x2="440" y2="129" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="241" x2="440" y2="241" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="297" x2="440" y2="297" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                                    <line x1="36" y1="185" x2="440" y2="185" stroke="#0f172a" stroke-width="2"/>
+
+                                    <!-- CausalShield +4.30 Tr (h=120.4 upward) -->
+                                    <rect x="62" y="64.6" width="84" height="120.4" rx="6" fill="#0f766e"/>
+                                    <text x="104" y="34" text-anchor="middle" font-family="JetBrains Mono" font-size="19" font-weight="700" fill="#0f766e">+4,30 Tr</text>
+                                    <text x="104" y="54" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="#0f766e">ROI +143%</text>
+                                    <text x="104" y="362" text-anchor="middle" font-family="Be Vietnam Pro" font-size="15" font-weight="700" fill="#0f172a">CausalShield</text>
+
+                                    <!-- RFM -3.22 Tr (h=90.2 downward) -->
+                                    <rect x="196" y="185" width="84" height="90.2" rx="6" fill="#b91c1c"/>
+                                    <text x="238" y="300" text-anchor="middle" font-family="JetBrains Mono" font-size="18.5" font-weight="700" fill="#b91c1c">-3,22 Tr</text>
+                                    <text x="238" y="318" text-anchor="middle" font-family="JetBrains Mono" font-size="12.5" font-weight="700" fill="#b91c1c">ROI -107%</text>
+                                    <text x="238" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="14.5" font-weight="700" fill="#475569">RFM (Tặng VIP)</text>
+
+                                    <!-- PredictiveML -3.23 Tr (h=90.4 downward) -->
+                                    <rect x="330" y="185" width="84" height="90.4" rx="6" fill="#475569"/>
+                                    <text x="372" y="300" text-anchor="middle" font-family="JetBrains Mono" font-size="18.5" font-weight="700" fill="#334155">-3,23 Tr</text>
+                                    <text x="372" y="318" text-anchor="middle" font-family="JetBrains Mono" font-size="12.5" font-weight="700" fill="#475569">ROI -108%</text>
+                                    <text x="372" y="366" text-anchor="middle" font-family="Be Vietnam Pro" font-size="14.5" font-weight="700" fill="#475569">Predictive ML</text>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="takeaway-strip reveal d3">
+                            <div class="takeaway-kicker">KẾT LUẬN QUẢN TRỊ TỪ POTENTIAL OUTCOMES · KHẨU VỊ RỦI RO LCB &amp; RÀNG BUỘC CÔNG BẰNG</div>
+                            <p class="takeaway-text">
+                                Chiến dịch cũ lỗ vì phát nhầm VIP tự mua (<strong>ATT +$4,90 &lt; hòa vốn $16,67</strong>) và bỏ quên <strong>69,9% Persuadables</strong> ở T=0 (<strong>ATC +$11,47 = 2,34× ATT</strong>). Bật chế độ <strong>Thận trọng LCB</strong> nâng ROI lên <strong>+76,9%</strong>; bật <strong>Công bằng 4/5</strong> đạt <strong>PASS (+$1.377)</strong>; chế độ <strong>Synthetic Benchmark SME</strong> vượt RFM <strong>+7,52 triệu đồng</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">06 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 7: LIVE DEMO TRỰC TIẾP & BẢN TIN HÀNH ĐỘNG SÁNG THỨ 2
+                 =================================================== -->
+            <section class="slide" data-page="07 / 09" data-notes="[2:53 – 4:33 | 100 GIÂY — BẤM ALT+TAB SANG ỨNG DỤNG ĐANG MỞ SẴN] (1) Tab 1: Chỉ Conformal 90% + SHAP, bấm nút xanh Mở Tab 3 tối ưu. (2) Tab 2: Lướt DAG 34/103 cạnh, ATE/ATT/ATC, 5/5 Refutations, Cinelli OVB, Two-Way FE Cannibalization và bảng lãi thực Holdout Hillstrom. (3) Tab 3–4: Thử gạt Khẩu vị rủi ro LCB và tích ô Ràng buộc Công bằng 4/5 để thấy Tab 4 nhảy từ WARN sang PASS chỉ tốn $14,12 (1,02%). (4) Tab 5: Chuyển sang SME (VNĐ) hoặc nạp CSV hóa đơn thật UCI Online Retail, rồi bấm nút 'Tải Bản tin Hành động Sáng Thứ 2' ở cuối Tab 3 hoặc giữa Tab 5: hệ thống trích trực tiếp kết quả 4 tầng trên RAM, khóa html.escape chống XSS vào khung HTML khổ A4 để chủ shop Ctrl+P in PDF gửi nhóm Zalo đúng 3 việc cần làm!">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">03 · LIVE DEMO TRỰC TIẾP &amp; CHẶNG CUỐI GIAO VIỆC CHO CHỦ SHOP</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">4 Nhịp <em>Live Demo</em> &amp; Nút Xuất <em>“Bản tin Hành động Sáng Thứ 2”</em></h2>
+                        <p class="slide-subtitle">Biến kết quả của 15 thuật toán thành 1 tờ phiếu giao việc 3 hành động khổ A4 cho chủ doanh nghiệp không rành kỹ thuật</p>
+                    </header>
+
+                    <div class="s6-grid reveal d2">
+                        <div class="demo-steps">
+                            <div class="card demo-step-card s-red">
+                                <div class="ds-top">
+                                    <div class="ds-title-wrap"><span class="ds-num">01</span><span class="ds-title">Tab 1 → Tab 3 (Filter-Coupled)</span></div>
+                                    <span class="ds-dur">TAB 1 → 3</span>
+                                </div>
+                                <div class="ds-desc">Dải Conformal 90% + SHAP gốc rễ → bấm <strong>“Mở Tab 3 tối ưu”</strong> đồng bộ thẳng cụm sụt giảm sang giải cứu.</div>
+                            </div>
+
+                            <div class="card demo-step-card">
+                                <div class="ds-top">
+                                    <div class="ds-title-wrap"><span class="ds-num">02</span><span class="ds-title">Tab 2 (Causal Lab &amp; Tự ăn thịt Kệ)</span></div>
+                                    <span class="ds-dur">CAUSAL LAB</span>
+                                </div>
+                                <div class="ds-desc">DAG <strong>34/103 cạnh</strong> · <strong>ATT vs ATC (2,34×)</strong> · <strong>5/5 Refutations</strong> · Cinelli OVB · Two-Way FE &amp; lãi thực RCT.</div>
+                            </div>
+
+                            <div class="card demo-step-card s-amber">
+                                <div class="ds-top">
+                                    <div class="ds-title-wrap"><span class="ds-num">03</span><span class="ds-title">Tab 3–4 (Khẩu vị LCB &amp; Công bằng 4/5)</span></div>
+                                    <span class="ds-dur">LCB · PASS</span>
+                                </div>
+                                <div class="ds-desc">Gạt <strong>LCB</strong> (ROI <strong>76,9%</strong>) · tích <strong>Công bằng 4/5</strong> chuyển Tab 4 từ <strong>WARN → PASS</strong> (chỉ tốn <strong>$14,12 = 1,02%</strong>).</div>
+                            </div>
+
+                            <div class="card demo-step-card s-green">
+                                <div class="ds-top">
+                                    <div class="ds-title-wrap"><span class="ds-num">04</span><span class="ds-title">Bản tin Sáng Thứ 2 (Cuối Tab 3 &amp; Tab 5)</span></div>
+                                    <span class="ds-dur">A4 BRIEF</span>
+                                </div>
+                                <div class="ds-desc">Trích số thực 4 tầng trên RAM (0 LLM ảo) → khóa <code>html.escape</code> vào khung HTML <code>@page A4</code> → <strong>Ctrl+P lưu PDF</strong> gửi Zalo.</div>
+                            </div>
+                        </div>
+
+                        <div class="card browser-frame reveal d3">
+                            <div class="browser-bar">
+                                <div class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></div>
+                                <span class="b-url">https://causalshield.streamlit.app · Tab 3 &amp; Tab 5 Export</span>
+                                <span style="font-family: var(--font-mono); font-size: 12px; color: var(--emerald); font-weight: 700;">● ONLINE</span>
+                            </div>
+
+                            <div class="screenshot-box">
+                                <img src="CausalShield-C36-BanKet-Slides-assets/sme_preview_processed.png" alt="Giao diện Chế độ Doanh nghiệp SME Việt Nam (VNĐ)">
+                            </div>
+
+                            <div class="demo-actions">
+                                <a class="demo-btn primary" href="http://localhost:8501" target="_blank" rel="noopener">↗ Mở Bản Local (0,2s · Tuyến chính)</a>
+                                <a class="demo-btn secondary" href="https://causalshield.streamlit.app" target="_blank" rel="noopener">↗ Mở Bản Cloud (Streamlit App)</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">07 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 8: THƯƠNG MẠI HÓA SME & LỘ TRÌNH MỞ RỘNG
+                 =================================================== -->
+            <section class="slide" data-page="08 / 09" data-notes="[4:33 – 4:43 | 10 GIÂY] Với hạ tầng siêu nhẹ không cần GPU chỉ tốn 10–30 USD/tháng, SME Việt Nam dùng ngay qua 2 file CSV KiotViet/Sapo hoặc UCI Online Retail, nhận Bản tin Hành động Sáng Thứ 2 mỗi tuần, trước khi mở rộng sang Multi-Treatment Uplift đa mệnh giá voucher.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">04 · KHẢ NĂNG THƯƠNG MẠI HÓA &amp; LỘ TRÌNH PHÁT TRIỂN</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Sẵn sàng Vận hành cho <em>SME Việt Nam</em> — Chi phí Thấp &amp; Mở rộng</h2>
+                        <p class="slide-subtitle">Tự động nhận cột KiotViet / Sapo có dấu &amp; hóa đơn thật UCI Online Retail · Không cần GPU · Ẩn danh SHA-256</p>
+                    </header>
+
+                    <div class="s7-body">
+                        <div class="deploy-grid reveal d2">
+                            <div class="card card-top-teal deploy-card">
+                                <div><span class="pill pill-teal">01 · DÙNG NGAY HÔM NAY</span></div>
+                                <h3 class="pain-title">Self-Serve CSV &amp; Bản tin A4</h3>
+                                <ul class="clean-list">
+                                    <li><strong>Đa định dạng POS:</strong> Tự ánh xạ cột Tiếng Việt có dấu (KiotViet/Sapo) lẫn chuẩn quốc tế <strong>UCI Online Retail</strong>.</li>
+                                    <li><strong>Tự động 100%:</strong> Tự tách Nhóm đối chứng T=0 và băm SĐT khách hàng bằng <strong>SHA-256</strong>.</li>
+                                    <li><strong>Giao việc ngay:</strong> Xuất CSV khách Persuadables + <strong>Bản tin Hành động Sáng Thứ 2 (1 Trang A4)</strong>.</li>
+                                </ul>
+                            </div>
+
+                            <div class="card card-top-emerald deploy-card">
+                                <div><span class="pill pill-emerald">02 · THƯƠNG MẠI SAAS</span></div>
+                                <h3 class="pain-title">Weekly Batch (~10–30$/tháng)</h3>
+                                <ul class="clean-list emerald">
+                                    <li><strong>Hạ tầng siêu nhẹ:</strong> DuckDB + Parquet <strong>0,37 MB</strong> chạy mượt trên server 8–16 GB RAM (0 GPU).</li>
+                                    <li><strong>Nhịp giao ban tuần:</strong> Tối Chủ nhật chạy batch từ POS, sáng Thứ 2 tự đẩy Bản tin A4 qua Zalo OA.</li>
+                                    <li><strong>On-Premise Docker:</strong> Đóng gói 1 container nội bộ cho chuỗi SME cần bảo mật tuyệt đối.</li>
+                                </ul>
+                            </div>
+
+                            <div class="card card-top-ink deploy-card">
+                                <div><span class="pill pill-outline">03 · HƯỚNG PHÁT TRIỂN TIẾP THEO</span></div>
+                                <h3 class="pain-title">Mở rộng Tối ưu Đa kênh</h3>
+                                <ul class="clean-list">
+                                    <li><strong>Multi-Treatment Uplift:</strong> Chọn mức voucher tối ưu (5%, 10% hay 15%) riêng cho từng khách hàng.</li>
+                                    <li><strong>Continuous Dose-Response:</strong> Ước lượng đường cong phản ứng liên tục theo mệnh giá khuyến mãi.</li>
+                                    <li><strong>POS Webhook Trực tiếp:</strong> Đồng bộ tự động từ KiotViet / Haravan API không cần xuất CSV tay.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="verticals-bar reveal d3">
+                            <div class="verticals-kicker">4 MÔ HÌNH DOANH NGHIỆP SME VIỆT NAM ÁP DỤNG ĐƯỢC NGAY TRÊN DỮ LIỆU SẴN CÓ</div>
+                            <div class="verticals-grid">
+                                <div class="v-item">
+                                    <strong>Siêu thị mini &amp; Nhà thuốc</strong>
+                                    <span>Tích điểm SĐT tại quầy POS</span>
+                                </div>
+                                <div class="v-item">
+                                    <strong>Chuỗi F&amp;B (Cà phê / Trà sữa)</strong>
+                                    <span>Dữ liệu hóa đơn iPOS / KiotViet</span>
+                                </div>
+                                <div class="v-item">
+                                    <strong>Thương hiệu D2C &amp; TMĐT</strong>
+                                    <span>Chiến dịch remarketing Zalo ZNS</span>
+                                </div>
+                                <div class="v-item">
+                                    <strong>Dịch vụ định kỳ (Spa / Gym)</strong>
+                                    <span>Tối ưu ưu đãi giữ chân hội viên</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">08 / 09</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 9: CẢM ƠN & MỜI HỘI ĐỒNG PHẢN BIỆN
+                 =================================================== -->
+            <section class="slide" data-page="09 / 09" data-notes="[4:43 – 4:48 | CHỐT HẠ] Em xin kết thúc phần trình bày của đội C36 tại đây. Cảm ơn Quý Hội đồng Giám khảo đã lắng nghe — em rất mong nhận được câu hỏi phản biện và sẵn sàng thực hiện mọi thao tác kiểm tra trực tiếp ngay trên hệ thống ạ!">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="topbar reveal d1">
+                        <div class="badge-group">
+                            <span class="pill pill-teal">HUTECH IT GOT TALENT · BẢNG C: KHOA HỌC DỮ LIỆU · ĐỘI C36</span>
+                        </div>
+                        <div class="pill pill-outline">
+                            <span class="pulse-dot"></span>
+                            <span>HỆ THỐNG SẴN SÀNG THAO TÁC TRỰC TIẾP · 09 / 09</span>
+                        </div>
+                    </header>
+
+                    <div class="ty-center reveal d2">
+                        <div class="ty-kicker">ĐỘI C36 · CAUSAL INTELLIGENCE FOR SME</div>
+                        <div class="ty-brand">Causal<em>Shield</em></div>
+                        <h2 class="ty-title">Cảm ơn Quý Hội đồng Giám khảo đã lắng nghe!</h2>
+                        <p class="ty-sub">
+                            Đội <strong>C36</strong> sẵn sàng giải đáp phản biện &amp; thực hiện trực tiếp mọi thao tác kiểm chứng ngay trên ứng dụng đang chạy.
+                        </p>
+                        <div class="ty-links-row">
+                            <a class="ty-link-pill" href="https://causalshield.streamlit.app" target="_blank" rel="noopener">↗ causalshield.streamlit.app</a>
+                            <a class="ty-link-pill ghost" href="https://github.com/vle2362005-collab/Causal-Shield" target="_blank" rel="noopener">github.com/vle2362005-collab/Causal-Shield</a>
+                        </div>
+                    </div>
+
+                    <footer class="ty-recap-grid reveal d3">
+                        <div class="card ty-recap-card">
+                            <span class="ty-recap-num">39,6M → 0,37MB</span>
+                            <span class="ty-recap-label">Big Data DuckDB<br>53/53 Test PASS</span>
+                        </div>
+                        <div class="card ty-recap-card">
+                            <span class="ty-recap-num" style="color: var(--emerald);">5/5 · Khử 96,2%</span>
+                            <span class="ty-recap-label">Phản chứng OLS + DML<br>Lãi thực RCT +$1.409</span>
+                        </div>
+                        <div class="card ty-recap-card">
+                            <span class="ty-recap-num" style="color: var(--emerald);">PASS (1,02%)</span>
+                            <span class="ty-recap-label">Cân bằng Công bằng 4/5<br>Bản tin A4 &amp; CSV SME</span>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 10: PHỤ LỤC Q&A 01 — ITE vs CATE & BÁC BỎ LiNGAM
+                 =================================================== -->
+            <section class="slide" data-page="Q&A 01" data-notes="[PHỤ LỤC Q&A 01 — BẤM PHÍM 8 KHI BGK HỎI VỀ ITE/CATE HOẶC TẠI SAO KHÔNG DÙNG LiNGAM] Trái: Bài toán nền tảng của suy luận nhân quả (không thể quan sát đồng thời Y(1) và Y(0) trên cùng 1 người -> dùng CausalForestDML học CATE(x) làm ước lượng không thiên lệch kèm CI 90%). Phải: Biến can thiệp treated nhị phân (0/1) vi phạm giả định nhiễu cộng liên tục tuyến tính của LiNGAM nên nhóm dùng Khóa 3 tầng thời gian Z->T->Y + GES BIC + PC Fisher-z.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">PHỤ LỤC PHẢN BIỆN Q&amp;A 01 · TOÁN HỌC NHÂN QUẢ</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Bài toán Nền tảng <em>(ITE ≈ CATE)</em> &amp; Lý do Bác bỏ <em>LiNGAM</em></h2>
+                        <p class="slide-subtitle">Cơ sở lý thuyết chặt chẽ đứng sau Bộ Mô phỏng 2 Kịch bản (Tab 3) và Khám phá Đồ thị Nhân quả (Tab 2)</p>
+                    </header>
+
+                    <div class="qa-two-col reveal d2">
+                        <div class="card card-top-teal qa-card">
+                            <div><span class="pill pill-teal">POTENTIAL OUTCOMES · ITE vs. CATE</span></div>
+                            <h3 class="pain-title">Làm sao tính Kịch bản 2 khi nó không xảy ra?</h3>
+                            <div class="formula-pill">CATE(x) = E[Y(1) − Y(0) | X = x] ≈ ITEᵢ</div>
+                            <ul class="clean-list">
+                                <li><strong>Bài toán nền tảng:</strong> Tại một thời điểm chỉ quan sát được Yᵢ(1) <em>hoặc</em> Yᵢ(0) trên cùng khách hàng i — không thể trừ trực tiếp ITEᵢ.</li>
+                                <li><strong>Lời giải CausalForestDML:</strong> Ước lượng hàm phản ứng có điều kiện từ các hộ đối chứng tương đồng đã cân bằng (<strong>SMD &lt; 0,10</strong>, <strong>Overlap [0,05; 0,95]</strong>) kèm khoảng tin cậy 90%.</li>
+                                <li><strong>Phân rã 3 cấp độ:</strong> <strong>ATE</strong> (toàn tệp) · <strong>ATT</strong> (hậu kiểm nhóm đã gửi T=1) · <strong>ATC</strong> (cơ hội bỏ quên ở T=0).</li>
+                            </ul>
+                        </div>
+
+                        <div class="card card-top-crimson qa-card">
+                            <div><span class="pill pill-crimson">CAUSAL DISCOVERY · TẠI SAO BÁC BỎ LiNGAM?</span></div>
+                            <h3 class="pain-title">Giải Bài toán Ngược an toàn cho Dữ liệu Bán lẻ</h3>
+                            <div class="formula-pill" style="color: var(--crimson);">Time Asymmetry (Z → T → Y) + GES BIC + PC Fisher-z</div>
+                            <ul class="clean-list crimson">
+                                <li><strong>Vi phạm giả định LiNGAM:</strong> Biến chiến dịch <code>treated</code> là nhị phân (0/1) và doanh số lệch phải nhiều điểm 0 → vi phạm nhiễu liên tục tuyến tính, dễ đảo ngược mũi tên vô lý (<code>Y → T</code>).</li>
+                                <li><strong>Xử lý đa cộng tuyến RFM:</strong> Tối ưu điểm <strong>GES BIC</strong> trước rồi kiểm định <strong>PC Fisher-z (p &lt; 0,05)</strong> giúp tránh hiện tượng <code>ln(M) ≈ ln(F) + ln(B)</code> triệt tiêu nhau.</li>
+                                <li><strong>Độ ổn định thực chứng:</strong> Cắt gọn 103 xuống <strong>34 cạnh</strong>; ATE nhất quán trong khoảng tin cậy 95% với đồ thị Back-door bảo thủ.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">PHỤ LỤC Q&amp;A · 10 / 11</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 11: PHỤ LỤC Q&A 02 — CHỐNG RÒ RỈ, CINELLI OVB & FAIRNESS PASS
+                 =================================================== -->
+            <section class="slide" data-page="Q&A 02" data-notes="[PHỤ LỤC Q&A 02 — BẤM PHÍM 9 KHI BGK HỎI VỀ COUPON_REDEMPT, BIẾN ẨN HOẶC THIẾU 68% NHÂN KHẨU HỌC] Thể hiện tính trung thực khoa học: (1) Dùng campaign_table (ITT) thay vì coupon_redempt để tránh thiên lệch tự chọn. (2) Công khai giả định Unconfoundedness/Positivity/SUTVA trong Model Card. (3) Giữ 68% Unknown khi học CATE nhưng chỉ kiểm toán 4/5 trên 801 hộ có nhân khẩu học thật.">
+                <div class="atelier-canvas">
+                    <div class="left-spine"></div>
+                    <div class="top-rule"></div>
+
+                    <header class="slide-head reveal d1">
+                        <div class="head-top-row">
+                            <span class="kicker-tag">PHỤ LỤC PHẢN BIỆN Q&amp;A 02 · KỶ LUẬT DỮ LIỆU &amp; ĐẠO ĐỨC</span>
+                            <span class="time-badge">ĐỘI C36 · BẢNG C</span>
+                        </div>
+                        <h2 class="slide-title">Chống Rò rỉ <em>ITT</em>, Model Card Giả định &amp; <em>Fairness Audit</em></h2>
+                        <p class="slide-subtitle">Minh bạch phạm vi áp dụng — không thổi phồng 100%, xử lý trung thực dữ liệu khuyết thiếu và quyền riêng tư</p>
+                    </header>
+
+                    <div class="qa-three-col reveal d2">
+                        <div class="card card-top-teal qa-card">
+                            <div><span class="pill pill-teal">CHỐNG RÒ RỈ &amp; CHUẨN ITT</span></div>
+                            <h3 class="pain-title">Vì sao không dùng bảng đổi mã?</h3>
+                            <ul class="clean-list">
+                                <li><strong>Chặn thời gian:</strong> Mọi biến Z tính nghiêm ngặt trước ngày mở chiến dịch (<code>DAY &lt; START_DAY</code>).</li>
+                                <li><strong>Intent-to-Treat:</strong> Lấy biến T từ <code>campaign_table</code> (có được gửi hay không), tuyệt đối không lấy <code>coupon_redempt</code> vì ai định đi mua mới rút mã → thiên lệch tự chọn nặng.</li>
+                                <li><strong>Kiểm soát lịch sử:</strong> Đưa <code>pre_prior_campaigns</code> vào tập điều chỉnh Z.</li>
+                            </ul>
+                        </div>
+
+                        <div class="card card-top-amber qa-card">
+                            <div><span class="pill pill-amber">ĐỘ NHẠY BIẾN ẨN &amp; CANNIBALIZATION</span></div>
+                            <h3 class="pain-title">Đo lường biến ẩn &amp; ăn mòn kệ</h3>
+                            <ul class="clean-list amber">
+                                <li><strong>Cinelli-Hazlett Partial-R² OVB:</strong> Đo trực tiếp biên sai lệch ATE khi có cú sốc ngoại sinh mạnh gấp 0,25×–2,0× biến <code>pre_monetary</code>.</li>
+                                <li><strong>Two-Way Fixed Effects:</strong> Khử Store FE + Week FE trên 3.526 store-weeks để tách sức bật trực tiếp với ăn mòn chéo nhãn riêng.</li>
+                                <li><strong>Khẩu vị rủi ro LCB:</strong> Cắt các hộ CI rộng ở Tab 3, nâng ROI từ 40,7% lên <strong>76,9%</strong>.</li>
+                            </ul>
+                        </div>
+
+                        <div class="card card-top-emerald qa-card">
+                            <div><span class="pill pill-emerald">CÂN BẰNG CÔNG BẰNG 4/5 &amp; 0 PII</span></div>
+                            <h3 class="pain-title">Từ cảnh báo WARN sang PASS</h3>
+                            <ul class="clean-list emerald">
+                                <li><strong>Không xóa 68% mẫu:</strong> Mã hóa <code>Unknown</code> khi học CATE; chỉ kiểm toán 4/5 trên 801 hộ có nhân khẩu học thật.</li>
+                                <li><strong>Lyapunov Rebalancer:</strong> Tự cân bằng hạn ngạch chuyển <strong>WARN → PASS</strong> (DI ≥ 0,80) chỉ tốn <strong>$14,12 (1,02% lãi)</strong>.</li>
+                                <li><strong>0% lộ PII:</strong> SĐT khách hàng băm 1 chiều <code>SHA-256</code> ngay trên RAM.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <footer class="slide-foot">
+                        <span>HUTECH IT Got Talent · Bảng C (Khoa học Dữ liệu) · Đội C36 — CausalShield</span>
+                        <span class="foot-page">PHỤ LỤC Q&amp;A · 11 / 11</span>
+                    </footer>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Speaker Notes Teleprompter Drawer (Outside Stage) -->
+    <aside class="notes-drawer" id="notesDrawer" aria-live="polite">
+        <div class="notes-drawer-head">GỢI Ý LỜI THOẠI THUYẾT TRÌNH (PHÍM N ĐỂ ẨN/HIỆN)</div>
+        <div id="notesBody"></div>
+    </aside>
+
+    <!-- Floating Navigation Controls (Outside Stage) -->
+    <nav class="deck-controls" aria-label="Điều hướng slide">
+        <div class="control-pill">
+            <button class="ctrl-btn" id="prevBtn" title="Slide trước (←)">←</button>
+            <span id="pageIndicator">01 / 09</span>
+            <button class="ctrl-btn" id="nextBtn" title="Slide tiếp (→ / Space)">→</button>
+            <span style="opacity: 0.25;">|</span>
+            <button class="ctrl-btn" id="notesBtn" title="Bật/tắt lời thoại (Phím N)">Lời thoại (N)</button>
+            <button class="ctrl-btn" id="fsBtn" title="Toàn màn hình (Phím F)">⛶ (F)</button>
+        </div>
+    </nav>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER (FIXED 1920x1080)
+           =========================================== */
+        class SlidePresentation {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.stage = document.getElementById('deckStage');
+                this.indicator = document.getElementById('pageIndicator');
+                this.notesDrawer = document.getElementById('notesDrawer');
+                this.notesBody = document.getElementById('notesBody');
+                this.currentSlide = 0;
+                this.wheelLocked = false;
+
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('instant') === '1') {
+                    document.body.classList.add('instant-capture');
+                    document.querySelector('.deck-controls').style.display = 'none';
+                }
+                const startParam = parseInt(params.get('slide') || '1', 10);
+                const initialIdx = Number.isFinite(startParam) ? Math.max(0, Math.min(this.slides.length - 1, startParam - 1)) : 0;
+
+                this.setupStageScale();
+                this.setupKeyboardNav();
+                this.setupWheelAndTouch();
+                this.setupButtons();
+                this.showSlide(initialIdx);
+            }
+
+            setupStageScale() {
+                const viewport = document.querySelector('.deck-viewport');
+                const scale = () => {
+                    const rect = viewport.getBoundingClientRect();
+                    const cw = document.documentElement.clientWidth || window.innerWidth;
+                    const ch = document.documentElement.clientHeight || window.innerHeight;
+                    const vw = Math.min(rect.width || cw, cw);
+                    const vh = Math.min(rect.height || ch, ch);
+                    const factor = Math.min(vw / 1920, vh / 1080);
+                    const x = (vw - 1920 * factor) / 2;
+                    const y = (vh - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                };
+                scale();
+                window.addEventListener('resize', scale);
+                if (typeof ResizeObserver !== 'undefined') {
+                    new ResizeObserver(scale).observe(viewport);
+                }
+            }
+
+            showSlide(index) {
+                this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+                this.slides.forEach((slide, i) => {
+                    const active = i === this.currentSlide;
+                    slide.classList.toggle('active', active);
+                    slide.classList.toggle('visible', active);
+                });
+                const activeSlide = this.slides[this.currentSlide];
+                this.indicator.textContent = activeSlide.dataset.page || `${this.currentSlide + 1} / ${this.slides.length}`;
+                this.notesBody.textContent = activeSlide.dataset.notes || '';
+            }
+
+            next() { this.showSlide(this.currentSlide + 1); }
+            prev() { this.showSlide(this.currentSlide - 1); }
+
+            toggleNotes() {
+                this.notesDrawer.classList.toggle('open');
+            }
+
+            toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+
+            setupButtons() {
+                document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+                document.getElementById('nextBtn').addEventListener('click', () => this.next());
+                document.getElementById('notesBtn').addEventListener('click', () => this.toggleNotes());
+                document.getElementById('fsBtn').addEventListener('click', () => this.toggleFullscreen());
+            }
+
+            setupKeyboardNav() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.target && e.target.getAttribute('contenteditable') === 'true') return;
+
+                    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+                        e.preventDefault();
+                        this.next();
+                    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault();
+                        this.prev();
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        this.showSlide(0);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        this.showSlide(this.slides.length - 1);
+                    } else if (e.key === 'n' || e.key === 'N') {
+                        e.preventDefault();
+                        this.toggleNotes();
+                    } else if (e.key === 'f' || e.key === 'F') {
+                        e.preventDefault();
+                        this.toggleFullscreen();
+                    } else if (/^[0-9]$/.test(e.key)) {
+                        const target = e.key === '0' ? 9 : parseInt(e.key, 10) - 1;
+                        if (target < this.slides.length) {
+                            e.preventDefault();
+                            this.showSlide(target);
+                        }
+                    }
+                });
+            }
+
+            setupWheelAndTouch() {
+                window.addEventListener('wheel', (e) => {
+                    if (this.wheelLocked || Math.abs(e.deltaY) < 28) return;
+                    this.wheelLocked = true;
+                    if (e.deltaY > 0) this.next();
+                    else this.prev();
+                    setTimeout(() => { this.wheelLocked = false; }, 420);
+                }, { passive: true });
+
+                let startX = 0;
+                window.addEventListener('touchstart', (e) => {
+                    startX = e.changedTouches[0].screenX;
+                }, { passive: true });
+                window.addEventListener('touchend', (e) => {
+                    const dx = e.changedTouches[0].screenX - startX;
+                    if (Math.abs(dx) > 45) {
+                        if (dx < 0) this.next();
+                        else this.prev();
+                    }
+                }, { passive: true });
+            }
+        }
+
+        /* ===========================================
+           INLINE EDITOR CONTROLLER (400MS HOVER GRACE)
+           =========================================== */
+        class InlineSlideEditor {
+            constructor() {
+                this.isActive = false;
+                this.storageKey = 'causalshield_c36_slides_v4';
+                this.editableSelector = 'h1, h2, h3, p, li, td, th, .proof-val, .proof-sub, .ds-title, .ds-desc, .hs-big, .hs-mid, .hs-desc';
+                this.restoreSavedEdits();
+                this.setupSaveShortcut();
+            }
+
+            toggleEditMode() {
+                this.isActive = !this.isActive;
+                document.body.classList.toggle('editing-active', this.isActive);
+                const btn = document.getElementById('editToggle');
+                btn.classList.toggle('active', this.isActive);
+                btn.textContent = this.isActive ? '✓ Đang sửa (Ctrl+S lưu file)' : '✎ Sửa chữ (E)';
+
+                document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                    el.dataset.editId = String(idx);
+                    if (this.isActive) {
+                        el.setAttribute('contenteditable', 'true');
+                        el.addEventListener('input', this._onInput);
+                    } else {
+                        el.removeAttribute('contenteditable');
+                    }
+                });
+            }
+
+            _onInput = () => {
+                const map = {};
+                document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                    map[idx] = el.innerHTML;
+                });
+                try {
+                    localStorage.setItem(this.storageKey, JSON.stringify(map));
+                } catch (_) {}
+            };
+
+            restoreSavedEdits() {
+                try {
+                    const raw = localStorage.getItem(this.storageKey);
+                    if (!raw) return;
+                    const map = JSON.parse(raw);
+                    document.querySelectorAll(this.editableSelector).forEach((el, idx) => {
+                        if (Object.prototype.hasOwnProperty.call(map, idx)) {
+                            el.innerHTML = map[idx];
+                        }
+                    });
+                } catch (_) {}
+            }
+
+            exportUpdatedHtml() {
+                const clone = document.documentElement.cloneNode(true);
+                clone.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+                clone.querySelector('body').classList.remove('editing-active');
+                const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'CausalShield-C36-BanKet-Slides.html';
+                a.click();
+                URL.revokeObjectURL(a.href);
+            }
+
+            setupSaveShortcut() {
+                document.addEventListener('keydown', (e) => {
+                    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+                        if (this.isActive) {
+                            e.preventDefault();
+                            this.exportUpdatedHtml();
+                        }
+                    }
+                });
+            }
+        }
+
+        const deck = new SlidePresentation();
+        const editor = new InlineSlideEditor();
+
+        // Mandatory 400ms grace-period hover wiring (no CSS ~ sibling selector)
+        const hotzone = document.getElementById('editHotzone');
+        const editToggle = document.getElementById('editToggle');
+        let hideTimeout = null;
+
+        editToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            editor.toggleEditMode();
+        });
+        hotzone.addEventListener('mouseenter', () => {
+            clearTimeout(hideTimeout);
+            editToggle.classList.add('show');
+        });
+        hotzone.addEventListener('mouseleave', () => {
+            hideTimeout = setTimeout(() => {
+                if (!editor.isActive) editToggle.classList.remove('show');
+            }, 400);
+        });
+        editToggle.addEventListener('mouseenter', () => {
+            clearTimeout(hideTimeout);
+        });
+        editToggle.addEventListener('mouseleave', () => {
+            hideTimeout = setTimeout(() => {
+                if (!editor.isActive) editToggle.classList.remove('show');
+            }, 400);
+        });
+        hotzone.addEventListener('click', () => {
+            editor.toggleEditMode();
+        });
+        document.addEventListener('keydown', (e) => {
+            if ((e.key === 'e' || e.key === 'E') && (!e.target || e.target.getAttribute('contenteditable') !== 'true')) {
+                editor.toggleEditMode();
+            }
+        });
+    </script>
+</body>
+</html>

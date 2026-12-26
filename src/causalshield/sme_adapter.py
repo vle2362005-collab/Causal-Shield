@@ -21,8 +21,8 @@ SYNTHETIC_SME_BENCHMARK_LABEL: str = (
     "Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 300 khách · 3 chi nhánh TP.HCM · VNĐ)"
 )
 
-_INVOICE_COL_ALIASES: dict[str, set[str]] = {
-    "ma_khach_hang": {
+_INVOICE_COL_ALIASES: dict[str, tuple[str, ...]] = {
+    "ma_khach_hang": (
         "ma_khach_hang",
         "mã khách hàng",
         "ma khach hang",
@@ -37,8 +37,8 @@ _INVOICE_COL_ALIASES: dict[str, set[str]] = {
         "customerid",
         "customer_id",
         "customer id",
-    },
-    "ngay_mua": {
+    ),
+    "ngay_mua": (
         "ngay_mua",
         "ngày mua",
         "ngay mua",
@@ -54,8 +54,8 @@ _INVOICE_COL_ALIASES: dict[str, set[str]] = {
         "invoice_date",
         "invoice date",
         "date",
-    },
-    "thanh_tien": {
+    ),
+    "thanh_tien": (
         "thanh_tien",
         "thành tiền",
         "thanh tien",
@@ -70,19 +70,20 @@ _INVOICE_COL_ALIASES: dict[str, set[str]] = {
         "total",
         "sales",
         "sales_value",
-    },
-    "chi_nhanh": {
+    ),
+    "chi_nhanh": (
         "chi_nhanh",
         "chi nhánh",
         "chi nhanh",
         "cửa hàng",
         "cua hang",
-        "country",
         "store",
         "store_id",
         "branch",
-    },
-    "nhom_hang": {
+        "region",
+        "country",
+    ),
+    "nhom_hang": (
         "nhom_hang",
         "nhóm hàng",
         "nhom hang",
@@ -90,20 +91,20 @@ _INVOICE_COL_ALIASES: dict[str, set[str]] = {
         "nganh hang",
         "danh mục",
         "danh muc",
-        "description",
         "category",
         "department",
-    },
-    "do_tuoi": {"do_tuoi", "độ tuổi", "do tuoi", "age", "age_desc"},
-    "thu_nhap": {"thu_nhap", "thu nhập", "thu nhap", "income", "income_desc"},
+        "description",
+    ),
+    "do_tuoi": ("do_tuoi", "độ tuổi", "do tuoi", "age", "age_desc"),
+    "thu_nhap": ("thu_nhap", "thu nhập", "thu nhap", "income", "income_desc"),
 }
 
-_QTY_ALIASES: set[str] = {"quantity", "qty", "so_luong", "số lượng", "so luong"}
-_PRICE_ALIASES: set[str] = {"unitprice", "unit_price", "unit price", "price", "don_gia", "đơn giá", "don gia"}
+_QTY_ALIASES: tuple[str, ...] = ("quantity", "qty", "so_luong", "số lượng", "so luong")
+_PRICE_ALIASES: tuple[str, ...] = ("unitprice", "unit_price", "unit price", "price", "don_gia", "đơn giá", "don gia")
 
-_CAMPAIGN_COL_ALIASES: dict[str, set[str]] = {
+_CAMPAIGN_COL_ALIASES: dict[str, tuple[str, ...]] = {
     "ma_khach_hang": _INVOICE_COL_ALIASES["ma_khach_hang"],
-    "ngay_gui_ma": {
+    "ngay_gui_ma": (
         "ngay_gui_ma",
         "ngày gửi mã",
         "ngay gui ma",
@@ -113,8 +114,8 @@ _CAMPAIGN_COL_ALIASES: dict[str, set[str]] = {
         "campaign_date",
         "campaign date",
         "sent_date",
-    },
-    "ten_chien_dich": {"ten_chien_dich", "tên chiến dịch", "ten chien dich", "campaign", "campaign_name"},
+    ),
+    "ten_chien_dich": ("ten_chien_dich", "tên chiến dịch", "ten chien dich", "campaign", "campaign_name"),
 }
 
 

@@ -97,3 +97,23 @@ def test_sme_adapter_auto_maps_vietnamese_kiotviet_diacritics_and_uci_online_ret
     res_uci = build_sme_household_panel(uci_inv, uci_camp, anonymize_ids=True)
     assert res_uci["summary"]["n_customers"] == 2
     assert float(res_uci["panel"]["pre_monetary"].max()) == round(6 * 2.55, 2)
+
+
+def test_real_uci_online_retail_sample_csvs_load_and_build_panel():
+    from pathlib import Path
+
+    sample_dir = Path(__file__).resolve().parents[1] / "data" / "sample_real_uci_sme"
+    inv_path = sample_dir / "uci_online_retail_invoices.csv"
+    camp_path = sample_dir / "uci_campaign_recipients.csv"
+    assert inv_path.is_file() and camp_path.is_file()
+
+    inv_df = pd.read_csv(inv_path)
+    camp_df = pd.read_csv(camp_path)
+    assert {"InvoiceNo", "CustomerID", "InvoiceDate", "Quantity", "UnitPrice", "UnitPrice_GBP", "Country"}.issubset(
+        inv_df.columns
+    )
+    res = build_sme_household_panel(inv_df, camp_df, anonymize_ids=True)
+    assert res["summary"]["n_customers"] == 360
+    assert res["summary"]["n_treated"] >= 100
+    assert res["summary"]["n_control"] >= 100
+
