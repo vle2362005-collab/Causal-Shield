@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import Any
 import pandas as pd
 
-from causalshield.causal_core import compute_effects_summary, run_causal_analysis
+from causalshield.cannibalization import CANNIBALIZATION_COLS, build_dunnhumby_cannibalization
+from causalshield.causal_core import (
+    compute_effects_summary,
+    compute_unobserved_sensitivity_curve,
+    run_causal_analysis,
+)
 from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.data_check import ensure_hillstrom_csv
@@ -27,9 +32,12 @@ PARQUET_KEYS: tuple[str, ...] = (
     "ate_comparison",
     "household_cate",
     "refutations",
+    "sensitivity_curve",
     "discovery_roles",
     "hillstrom_recovery",
     "hillstrom_curves",
+    "hillstrom_rct_profit",
+    "cannibalization_table",
 )
 
 JSON_KEYS: tuple[str, ...] = (
@@ -41,6 +49,7 @@ JSON_KEYS: tuple[str, ...] = (
     "effects_summary",
     "dr_ope_summary",
     "hillstrom_metrics",
+    "cannibalization_summary",
     "default_fairness_summary",
 )
 
@@ -119,6 +128,48 @@ def load_ui_cache(cache_dir: Path) -> dict[str, Any]:
     if "effects_summary" not in result:
         result["effects_summary"] = compute_effects_summary(result["household_cate"])
 
+    if "sensitivity_curve" not in result:
+        ate_idx = result["ate_comparison"].set_index("method")
+        base_ate = float(ate_idx.loc["CausalForestDML", "ate"]) if "CausalForestDML" in ate_idx.index else 0.0
+        hh_ov = result["household_cate"]
+        if "in_overlap" in hh_ov.columns and hh_ov["in_overlap"].any():
+            hh_ov = hh_ov[hh_ov["in_overlap"].astype(bool)]
+        num_cols = [c for c in ["pre_monetary", "pre_frequency", "pre_recency_days", "pre_avg_basket"] if c in hh_ov.columns]
+        X_fb = hh_ov[num_cols].to_numpy(dtype=float) if num_cols else pd.DataFrame().to_numpy()
+        result["sensitivity_curve"] = compute_unobserved_sensitivity_curve(
+            Y_ov=hh_ov["outcome_sales"].to_numpy(dtype=float),
+            T_ov=hh_ov["treated"].to_numpy(dtype=float),
+            X_ov=X_fb,
+            feat_names=num_cols,
+            base_ate=base_ate,
+        )
+
+    if "hillstrom_rct_profit" not in result:
+        result["hillstrom_rct_profit"] = pd.DataFrame(
+            columns=[
+                "pct_budget",
+                "strategy",
+                "n_targeted",
+                "realized_ate_lift",
+                "realized_inc_revenue",
+                "total_cost",
+                "realized_net_profit",
+                "realized_roi_pct",
+            ]
+        )
+
+    if "cannibalization_table" not in result:
+        result["cannibalization_table"] = pd.DataFrame(columns=CANNIBALIZATION_COLS)
+
+    if "cannibalization_summary" not in result:
+        result["cannibalization_summary"] = {
+            "n_commodities_analyzed": 0,
+            "n_cannibalized_commodities": 0,
+            "avg_cannibalization_ratio_pct": 0.0,
+            "worst_commodity": None,
+            "estimator": "Two-Way Fixed Effects (Store FE + Week FE)",
+        }
+
     return result
 
 
@@ -168,6 +219,9 @@ def run_full_pipeline(
     hillstrom_df = pd.read_csv(h_path)
     hill_res = run_hillstrom_bias_recovery(hillstrom_df, random_state=random_state)
 
+    # Layer 3C: Store-Week Two-Way Fixed Effects Promo Cannibalization
+    cannib_res = build_dunnhumby_cannibalization(raw_dir=dunnhumby_dir)
+
     # Layer 4: Default optimization snapshot (30% of cohort) + Fairness Audit summary
     hh_cate = causal_res["household_cate"]
     default_budget = max(default_campaign_cost * max(1, int(0.30 * len(hh_cate))), default_campaign_cost)
@@ -204,10 +258,14 @@ def run_full_pipeline(
         "ate_comparison": causal_res["ate_comparison"],
         "household_cate": hh_cate,
         "refutations": causal_res["refutations"],
+        "sensitivity_curve": causal_res["sensitivity_curve"],
         "dr_ope_summary": causal_res["dr_ope_summary"],
         "hillstrom_recovery": hill_res["ate_recovery"],
         "hillstrom_curves": hill_res["uplift_curves"],
+        "hillstrom_rct_profit": hill_res["rct_profit_table"],
         "hillstrom_metrics": hill_res["summary_metrics"],
+        "cannibalization_table": cannib_res["commodity_table"],
+        "cannibalization_summary": cannib_res["summary"],
         "default_fairness_summary": default_fairness_summary,
     }
     return save_ui_cache(cache_dir, payload)

@@ -59,13 +59,18 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from causalshield.brief_exporter import generate_monday_action_brief_html
 from causalshield.cache_builder import load_ui_cache
-from causalshield.causal_core import compute_effects_summary
+from causalshield.causal_core import compute_effects_summary, compute_unobserved_sensitivity_curve
 from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.fairness import run_fairness_audit
 from causalshield.optimizer import optimize_promotion_budget
-from causalshield.sme_adapter import generate_sample_sme_csvs, run_sme_full_bundle
+from causalshield.sme_adapter import (
+    SYNTHETIC_SME_BENCHMARK_LABEL,
+    generate_sample_sme_csvs,
+    run_sme_full_bundle,
+)
 from causalshield.ui_theme import (
     PALETTE,
     PLOTLY_CONFIG,
@@ -357,7 +362,7 @@ def _resolve_sme_inputs_from_session(
         return (
             sample_inv,
             sample_camp,
-            "Dữ liệu Mẫu Chuỗi Bán lẻ SME Việt Nam (300 khách hàng, 3 chi nhánh TP.HCM)",
+            SYNTHETIC_SME_BENCHMARK_LABEL,
             None,
         )
     return None, None, "", None
@@ -373,7 +378,7 @@ def _render_sme_tab(
     st.markdown(
         render_section_header_html(
             "Trạm Nạp Dữ liệu Doanh nghiệp SME (KiotViet / Sapo / Haravan — VNĐ)",
-            "Tải lên 2 file CSV hoặc chạy dữ liệu mẫu để tự động đồng bộ kết quả phân tích bằng VNĐ sang toàn bộ Tab 1 đến Tab 5.",
+            "Tải lên 2 file CSV thực tế hoặc kích hoạt Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 300 khách) để tự động đồng bộ kết quả phân tích bằng VNĐ sang toàn bộ Tab 1 đến Tab 5.",
         ),
         unsafe_allow_html=True,
     )
@@ -398,16 +403,16 @@ def _render_sme_tab(
         )
     with dl3:
         st.button(
-            "Chạy thử mẫu SME (300 khách · VNĐ)",
+            "Chạy thử Synthetic Benchmark SME (300 khách · VNĐ)",
             key="btn_sme_demo",
             type="primary",
-            help="Kích hoạt bộ dữ liệu mẫu 24 tuần của chuỗi 3 chi nhánh TP.HCM và đồng bộ sang toàn bộ 5 Tab.",
+            help="Kích hoạt Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 24 tuần · 3 chi nhánh TP.HCM) và đồng bộ sang toàn bộ 5 Tab.",
         )
 
     st.markdown(
         render_section_header_html(
-            "Tải lên 2 file CSV thực tế của doanh nghiệp",
-            "SĐT/mã khách hàng được băm 1 chiều SHA-256 ngay trên bộ nhớ tạm, không lưu dữ liệu thô.",
+            "Tải lên 2 file CSV thực tế của doanh nghiệp (Tự nhận diện cột KiotViet / Sapo có dấu & UCI Online Retail)",
+            "Hỗ trợ tự động ánh xạ tiêu đề Tiếng Việt (Số điện thoại, Ngày chứng từ, Khách cần trả, Chi nhánh, Nhóm hàng) lẫn chuẩn quốc tế (CustomerID, InvoiceDate, Quantity × UnitPrice). SĐT được băm 1 chiều SHA-256 trên RAM.",
         ),
         unsafe_allow_html=True,
     )
@@ -465,7 +470,9 @@ def _render_sme_tab(
         return
 
     if sme_bundle is None:
-        st.caption("Bấm nút Chạy thử mẫu SME Việt Nam hoặc tải lên 2 file CSV ở trên để xem kết quả phân tích và xuất danh sách phát voucher.")
+        st.caption(
+            "Bấm nút Chạy thử Synthetic Benchmark SME (Bộ Mô phỏng Chuẩn POS SME Việt Nam) hoặc tải lên 2 file CSV thực tế ở trên để xem kết quả phân tích, Bản tin Hành động Sáng Thứ 2 và xuất danh sách phát voucher."
+        )
         return
 
     psum = sme_bundle["panel_summary"]
@@ -539,6 +546,49 @@ def _render_sme_tab(
 
     rec_df = sme_bundle["recommended_targets"]
     avoid_df = sme_bundle["avoid_targets"]
+
+    top_sme_alert = "Toàn chuỗi SME"
+    n_sme_alerts = 0
+    top_sme_shap = "Biến động chu kỳ tuần & lịch gửi mã"
+    if sme_bundle.get("forecast_available") and sme_bundle.get("forecast"):
+        fc_sme_p = sme_bundle["forecast"]["predictions"]
+        n_sme_alerts = int(sme_bundle["forecast"]["metrics"].get("n_alerts", 0))
+        al_rows = fc_sme_p[fc_sme_p["is_decline_alert"]].sort_values("severity_score", ascending=False)
+        if not al_rows.empty:
+            r0 = al_rows.iloc[0]
+            top_sme_alert = f"{r0['store_cluster']} | {r0['department']}"
+            sh_sme = sme_bundle["forecast"]["shap_drivers"]
+            sh_sub = sh_sme[(sh_sme["store_cluster"] == r0["store_cluster"]) & (sh_sme["department"] == r0["department"])]
+            if not sh_sub.empty:
+                top_sme_shap = _format_feature_vi(str(sh_sub.iloc[0]["feature"]))
+
+    sme_fair_audit = run_fairness_audit(
+        sme_bundle["optimization"]["selected_households"],
+        protected_cols=["age_desc", "income_desc"],
+        min_group_size=5,
+    )
+    sme_brief_html = generate_monday_action_brief_html(
+        business_name=sme_source_label,
+        currency="VND",
+        top_alert_label=top_sme_alert,
+        n_alerts=n_sme_alerts,
+        top_shap_driver=top_sme_shap,
+        n_persuadables_selected=int(len(rec_df)),
+        n_excluded_vips_dogs=int(len(avoid_df)),
+        budget_text=f"{float(comp_tbl.loc['CausalShield', 'total_cost']):,.0f} đ",
+        net_profit_text=f"{float(comp_tbl.loc['CausalShield', 'net_incremental_profit']):+,.0f} đ",
+        roi_text=f"{float(comp_tbl.loc['CausalShield', 'roi_pct']):+.1f}%",
+        fairness_status=str(sme_fair_audit["overall_status"]),
+        cannibalization_note="Khuyến nghị rà soát chéo giá kệ đối với các mã SKU khuyến mãi sâu cùng ngành hàng.",
+    )
+    st.download_button(
+        "Tải Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML / In PDF)",
+        data=sme_brief_html.encode("utf-8"),
+        file_name="ban_tin_hanh_dong_sang_thu_2_sme.html",
+        mime="text/html",
+        key="dl_sme_monday_brief",
+        help="Mở file trên trình duyệt và bấm Ctrl+P để in hoặc xuất PDF 1 trang A4 gửi Quản lý Chi nhánh vào sáng Thứ 2.",
+    )
 
     sme_col_cfg = {
         "customer_display_id": st.column_config.TextColumn("Mã khách hàng ẩn danh", help="Mã khách hàng sau khi băm SHA-256."),
@@ -672,7 +722,7 @@ def main() -> None:
         # If user toggled directly to "sme" on the sidebar for the first time, compute the SME sample bundle right away
         if active_source == "sme" and sme_bundle is None and sme_error is None:
             st.session_state["sme_use_sample"] = True
-            sme_source_label = "Dữ liệu Mẫu Chuỗi Bán lẻ SME Việt Nam (300 khách hàng, 3 chi nhánh TP.HCM)"
+            sme_source_label = SYNTHETIC_SME_BENCHMARK_LABEL
             sme_bundle = _compute_cached_sme_bundle(
                 invoices_df=sample_inv,
                 campaign_df=sample_camp,
@@ -723,11 +773,27 @@ def main() -> None:
         )
         bal_df = sme_bundle["causal"]["diagnostics"]["balance_table"]
         ref_df = sme_bundle["causal"]["refutations"]
+        sens_df = sme_bundle["causal"].get("sensitivity_curve")
+        if sens_df is None:
+            hh_ov_s = hh_cate[hh_cate["in_overlap"].astype(bool)] if "in_overlap" in hh_cate.columns else hh_cate
+            s_cols = [c for c in ["pre_monetary", "pre_frequency", "pre_recency_days", "pre_avg_basket"] if c in hh_ov_s.columns]
+            sens_df = compute_unobserved_sensitivity_curve(
+                Y_ov=hh_ov_s["outcome_sales"].to_numpy(dtype=float),
+                T_ov=hh_ov_s["treated"].to_numpy(dtype=float),
+                X_ov=hh_ov_s[s_cols].to_numpy(dtype=float),
+                feat_names=s_cols,
+                base_ate=float(ate_df.set_index("method").loc["CausalForestDML", "ate"]),
+            )
         diag = sme_bundle["causal"]["diagnostics"]
         dr_ope = sme_bundle["causal"]["dr_ope_summary"]
         cluster_state_key = "tab3_cluster_sme"
         dept_state_key = "tab3_dept_sme"
-        source_badge = f"Chế độ SME (VNĐ) · {sme_bundle['panel_summary']['n_customers']:,} khách"
+        is_synth_sme = st.session_state.get("sme_inv_upload") is None
+        source_badge = (
+            f"Synthetic Benchmark SME (VNĐ) · {sme_bundle['panel_summary']['n_customers']:,} khách"
+            if is_synth_sme
+            else f"CSV Thực tế SME (VNĐ) · {sme_bundle['panel_summary']['n_customers']:,} khách"
+        )
     else:
         fc_avail = True
         fc_unavail_msg = ""
@@ -747,6 +813,7 @@ def main() -> None:
         effects_sum = data.get("effects_summary") or compute_effects_summary(hh_cate, breakeven_lift=16.67)
         bal_df = data["balance_table"]
         ref_df = data["refutations"]
+        sens_df = data["sensitivity_curve"]
         diag = data["diagnostics_summary"]
         dr_ope = data["dr_ope_summary"]
         cluster_state_key = "tab3_cluster"
@@ -755,7 +822,10 @@ def main() -> None:
 
     hill_rec = data["hillstrom_recovery"]
     hill_curves = data["hillstrom_curves"]
+    hill_rct_profit = data["hillstrom_rct_profit"]
     hill_metrics = data["hillstrom_metrics"]
+    cannib_tbl = data["cannibalization_table"]
+    cannib_sum = data["cannibalization_summary"]
 
     # Top Header + 3-Card Executive Decision Strip (understand the whole value proposition in 3 seconds)
     st.markdown(render_top_header_html(is_sme_mode=is_sme_mode, source_badge=source_badge), unsafe_allow_html=True)
@@ -1302,14 +1372,107 @@ def main() -> None:
         with col_d:
             st.markdown(
                 render_section_header_html(
-                    "4. Bộ 3 Kiểm định Phản chứng DoWhy (Refutations)",
-                    "Cố tình tráo nhãn ngẫu nhiên (Placebo), thêm biến nhiễu giả và cắt 80% mẫu để kiểm tra mô hình có bị đánh lừa hay không.",
+                    "4. Bộ 5 Kiểm định Phản chứng Nhân quả (DoWhy OLS & Orthogonalized LinearDML)",
+                    "Kiểm định Placebo tráo nhãn ngẫu nhiên, thêm nhiễu giả và cắt 80% mẫu trên cả OLS lẫn phần dư trực giao Double Machine Learning.",
                 ),
                 unsafe_allow_html=True,
             )
             st.dataframe(ref_df, width="stretch", hide_index=True)
             with st.expander("Xem chi tiết thông số Doubly Robust Off-Policy Evaluation (OOF DR-OPE)"):
                 st.json(dr_ope)
+
+        col_e, col_f = st.columns(2)
+        with col_e:
+            bench_feat_name = str(sens_df["benchmark_feature"].iloc[0]) if not sens_df.empty else "pre_monetary"
+            st.markdown(
+                render_section_header_html(
+                    f"5. Độ nhạy Biến gây nhiễu Ẩn ngoại sinh (Cinelli-Hazlett Partial-R² · chuẩn so sánh: {bench_feat_name})",
+                    "Đo biên sai lệch tối đa nếu có cú sốc ngoại sinh chưa quan sát (đối thủ giảm giá, thời tiết) mạnh gấp 0.25× đến 2.0× biến lịch sử chi tiêu mạnh nhất.",
+                ),
+                unsafe_allow_html=True,
+            )
+            if not sens_df.empty:
+                fig_sens = go.Figure()
+                fig_sens.add_trace(
+                    go.Scatter(
+                        x=list(sens_df["confounder_multiple"]) + list(sens_df["confounder_multiple"])[::-1],
+                        y=list(sens_df["adjusted_ate_upper"]) + list(sens_df["adjusted_ate_lower"])[::-1],
+                        fill="toself",
+                        fillcolor="rgba(15, 118, 110, 0.12)",
+                        line=dict(color="rgba(255,255,255,0)"),
+                        name="Dải biên OVB (Cinelli-Hazlett)",
+                    )
+                )
+                fig_sens.add_trace(
+                    go.Scatter(
+                        x=sens_df["confounder_multiple"],
+                        y=sens_df["adjusted_ate_lower"],
+                        mode="lines+markers",
+                        name="Cận dưới ATE xấu nhất",
+                        line=dict(color=PALETTE["accent"], width=2.2),
+                    )
+                )
+                fig_sens.add_hline(y=0.0, line_dash="dash", line_color=PALETTE["danger"])
+                sens_unit = "VNĐ/khách" if currency == "VND" else "$/hộ"
+                fig_sens.update_layout(
+                    xaxis_title=f"Độ mạnh nhiễu ẩn so với {bench_feat_name} (× lần)",
+                    yaxis_title=f"ATE hiệu chỉnh cận dưới ({sens_unit})",
+                )
+                style_plotly_fig(fig_sens, height=295, margin_t=28)
+                st.plotly_chart(fig_sens, width="stretch", config=PLOTLY_CONFIG)
+
+        with col_f:
+            st.markdown(
+                render_section_header_html(
+                    "6. Hiệu ứng Tự ăn thịt Khuyến mãi giữa các Nhãn hàng (Two-Way Fixed Effects: Store + Week FE)",
+                    "Tách bạch Sức bật trực tiếp của nhãn đang khuyến mãi với mức Ăn mòn doanh số sang nhãn cùng kệ để tính Tăng trưởng Ngành hàng Thuần.",
+                ),
+                unsafe_allow_html=True,
+            )
+            if not is_sme_mode and not cannib_tbl.empty:
+                c_plot = cannib_tbl.head(6).copy()
+                fig_can = go.Figure()
+                fig_can.add_trace(
+                    go.Bar(
+                        x=c_plot["commodity_desc"],
+                        y=c_plot["direct_lift_per_full_promo"],
+                        name="Sức bật trực tiếp (Direct Lift)",
+                        marker_color=PALETTE["accent"],
+                    )
+                )
+                fig_can.add_trace(
+                    go.Bar(
+                        x=c_plot["commodity_desc"],
+                        y=c_plot["cross_brand_effect"],
+                        name="Tác động chéo nhãn cùng kệ (Cross-Brand)",
+                        marker_color=PALETTE["danger"],
+                    )
+                )
+                fig_can.add_trace(
+                    go.Bar(
+                        x=c_plot["commodity_desc"],
+                        y=c_plot["net_category_lift"],
+                        name="Tăng trưởng ngành hàng thuần (Net Lift)",
+                        marker_color=PALETTE["positive"],
+                    )
+                )
+                fig_can.update_layout(barmode="group", yaxis_title="Hiệu ứng doanh số / cửa hàng-tuần ($)")
+                style_plotly_fig(fig_can, height=295, margin_t=28)
+                st.plotly_chart(fig_can, width="stretch", config=PLOTLY_CONFIG)
+                with st.expander(
+                    f"Xem bảng chi tiết {cannib_sum.get('n_commodities_analyzed', len(cannib_tbl))} ngành hàng Two-Way Fixed Effects "
+                    f"(Tỷ lệ ăn mòn TB: {cannib_sum.get('avg_cannibalization_ratio_pct', 0.0):.1f}%)"
+                ):
+                    st.dataframe(cannib_tbl, width="stretch", hide_index=True)
+            else:
+                st.markdown(
+                    '<div class="cs-field-box">'
+                    '<div class="cs-field-box-title">Phân tích Tự ăn thịt Khuyến mãi cấp SKU (Two-Way Fixed Effects)</div>'
+                    '<div class="cs-sec-note">Chế độ CSV SME tiêu chuẩn chỉ yêu cầu 2 bảng Hóa đơn &amp; Danh sách gửi mã cho gọn nhẹ nên không bắt buộc nhật ký trưng bày từng mã vạch National vs. Private Brand. '
+                    'Chuyển nút gạt thanh bên trái sang <code>Benchmark Quốc tế ($)</code> để xem mô hình Two-Way Fixed Effects bóc tách tỷ lệ tự ăn thịt trên 39,6 triệu bản ghi siêu thị thực tế.</div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
 
         st.divider()
         st.markdown(
@@ -1352,6 +1515,30 @@ def main() -> None:
             )
             style_plotly_fig(fig_hill, height=320)
             st.plotly_chart(fig_hill, width="stretch", config=PLOTLY_CONFIG)
+
+        if not hill_rct_profit.empty:
+            st.markdown(
+                render_section_header_html(
+                    f"Bảng Lợi nhuận Thực tế Không Vòng vo trên Tập Đối chứng Độc lập (Realized RCT Holdout Profit · n = {hill_metrics['n_rct_holdout']:,})",
+                    "Đo trực tiếp từ chênh lệch chi tiêu thực tế Y_hold[T=1] − Y_hold[T=0] của các nhóm ngẫu nhiên trên tập Holdout — hoàn toàn không dùng CATE tự dự đoán để tự chấm điểm.",
+                ),
+                unsafe_allow_html=True,
+            )
+            st.dataframe(
+                hill_rct_profit,
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "pct_budget": st.column_config.NumberColumn("Ngân sách phát (% tệp)", format="%d%%"),
+                    "strategy": st.column_config.TextColumn("Chiến lược chọn khách"),
+                    "n_targeted": st.column_config.NumberColumn("Số khách mục tiêu"),
+                    "realized_ate_lift": st.column_config.NumberColumn("Sức bật RCT Thực tế ($/khách)", format="$%.4f"),
+                    "realized_inc_revenue": st.column_config.NumberColumn("Doanh thu Tăng thêm Thực tế ($)", format="$%,.2f"),
+                    "total_cost": st.column_config.NumberColumn("Chi phí chiến dịch ($)", format="$%,.2f"),
+                    "realized_net_profit": st.column_config.NumberColumn("Lãi ròng Thực tế trên Holdout ($)", format="$%+,.2f"),
+                    "realized_roi_pct": st.column_config.NumberColumn("ROI Thực tế (%)", format="%+.1f%%"),
+                },
+            )
 
     # ------------------------------------------------------------------
     # TAB 3: FILTER-COUPLED WHAT-IF PROFIT OPTIMIZER
@@ -1463,6 +1650,28 @@ def main() -> None:
                 help="Hệ thống tự dừng cấp mã ngay khi hộ kế tiếp không còn mang lại lãi ròng dương, dù ngân sách vẫn còn dư.",
             )
 
+        pol1, pol2 = st.columns([1.25, 1.35], vertical_alignment="center")
+        with pol1:
+            risk_mode = st.radio(
+                "Khẩu vị rủi ro định giá CATE:",
+                options=["expected", "conservative"],
+                format_func=lambda m: (
+                    "Tối ưu kỳ vọng (Mean CATE)"
+                    if m == "expected"
+                    else "Thận trọng (LCB Cận dưới khoảng tin cậy)"
+                ),
+                horizontal=True,
+                key="tab3_risk_mode",
+                help="Chế độ Thận trọng (Lower-Confidence-Bound) trừ đi biên bất định của từng hộ gia đình để chỉ phát mã cho khách có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn.",
+            )
+        with pol2:
+            enforce_fairness = st.checkbox(
+                "Bật Ràng buộc Công bằng Quy tắc 4/5 (Disparate Impact ≥ 0.80 — tự cân bằng hạn ngạch)",
+                value=bool(st.session_state.get("tab3_enforce_fairness", False)),
+                key="tab3_enforce_fairness",
+                help="Tự động tái phân bổ hạn ngạch ưu đãi giữa các phân khúc Độ tuổi & Thu nhập để nâng tỷ số Disparate Impact vượt chuẩn 0.80 (chuyển WARN → PASS ở Tab 4) và lượng hóa Chi phí đánh đổi công bằng (Price of Fairness).",
+            )
+
         opt = optimize_promotion_budget(
             hh_cate,
             budget=budget,
@@ -1470,8 +1679,11 @@ def main() -> None:
             campaign_cost=campaign_cost,
             store_cluster=f_cluster,
             department=f_dept,
+            risk_mode=risk_mode,
+            enforce_fairness=enforce_fairness,
         )
         comp = opt["comparison"].set_index("strategy")
+        f_sum = opt.get("fairness_summary", {})
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric(
@@ -1495,6 +1707,17 @@ def main() -> None:
             f"{int(comp.loc['CausalShield', 'n_targeted'])} / {opt['n_cohort']}",
             help="Số khách tối ưu nên gửi mã trong tập đang lọc.",
         )
+
+        if enforce_fairness or risk_mode == "conservative":
+            pof_val = float(f_sum.get("price_of_fairness", 0.0))
+            pof_pct = float(f_sum.get("price_of_fairness_pct", 0.0))
+            mode_tag = "LCB Thận trọng (Cận dưới CI)" if risk_mode == "conservative" else "Mean CATE Kỳ vọng"
+            fair_tag = (
+                f"Đã bật Ràng buộc Công bằng 4/5 · Chi phí đánh đổi công bằng (Price of Fairness): {_fmt_money(pof_val, currency)} ({pof_pct:.2f}% lãi tối đa)"
+                if enforce_fairness
+                else "Chưa bật ràng buộc hạn ngạch công bằng 4/5"
+            )
+            st.caption(f"Chế độ đang chạy: {mode_tag} · {fair_tag}.")
 
         p1, p2 = st.columns(2)
         with p1:
@@ -1643,6 +1866,60 @@ def main() -> None:
 
         st.dataframe(opt["comparison"], width="stretch", hide_index=True)
 
+        # 1-Click Monday Executive Action Brief Export directly from Tab 3 active filters & policy
+        t3_alert_lbl = f"{f_cluster} | {f_dept}"
+        t3_n_alerts = int(fc_metrics.get("n_alerts", 0)) if fc_avail else 0
+        t3_shap_lbl = "Chu kỳ mùa vụ & tần suất trưng bày kệ hàng"
+        if fc_avail and not fc_preds.empty:
+            al3 = fc_preds[fc_preds["is_decline_alert"]].sort_values("severity_score", ascending=False)
+            if not al3.empty:
+                r3_0 = al3.iloc[0]
+                if f_cluster == "ALL" and f_dept == "ALL":
+                    t3_alert_lbl = f"{r3_0['store_cluster']} | {r3_0['department']}"
+                if not shap_df.empty:
+                    sh3 = shap_df[
+                        (shap_df["store_cluster"] == r3_0["store_cluster"])
+                        & (shap_df["department"] == r3_0["department"])
+                    ]
+                    if not sh3.empty:
+                        t3_shap_lbl = _format_feature_vi(str(sh3.iloc[0]["feature"]))
+        t3_sel = opt["selected_households"]
+        t3_n_sel = int(t3_sel["selected"].sum())
+        t3_n_excl = int(t3_sel["uplift_segment"].isin(["Sure Things", "Sleeping Dogs"]).sum())
+        t3_audit_now = run_fairness_audit(t3_sel, protected_cols=["age_desc", "income_desc"], min_group_size=5)
+        t3_cannib_txt = (
+            f"Mô hình Two-Way Fixed Effects ghi nhận tỷ lệ ăn mòn chéo trung bình {cannib_sum.get('avg_cannibalization_ratio_pct', 0.0):.1f}% "
+            f"(ngành nhạy cảm nhất: {cannib_sum.get('worst_commodity') or 'N/A'})."
+            if not is_sme_mode and not cannib_tbl.empty
+            else "Khuyến nghị kiểm soát giá kệ chéo giữa các SKU cùng nhóm ngành hàng khi chạy voucher."
+        )
+        t3_brief_html = generate_monday_action_brief_html(
+            business_name=sme_source_label if is_sme_mode else "Hệ thống Chuỗi Siêu thị Benchmark (2.500 hộ)",
+            currency=currency,
+            top_alert_label=t3_alert_lbl,
+            n_alerts=t3_n_alerts,
+            top_shap_driver=t3_shap_lbl,
+            n_persuadables_selected=t3_n_sel,
+            n_excluded_vips_dogs=t3_n_excl,
+            budget_text=_fmt_money(float(comp.loc["CausalShield", "total_cost"]), currency),
+            net_profit_text=_fmt_money(float(comp.loc["CausalShield", "net_incremental_profit"]), currency, signed=True),
+            roi_text=f"{float(comp.loc['CausalShield', 'roi_pct']):+.1f}%",
+            fairness_status=(
+                f"{t3_audit_now['overall_status']} (Price of Fairness: {_fmt_money(float(f_sum.get('price_of_fairness', 0.0)), currency)})"
+                if enforce_fairness
+                else str(t3_audit_now["overall_status"])
+            ),
+            cannibalization_note=t3_cannib_txt,
+        )
+        st.download_button(
+            "Tải Bản tin Hành động Sáng Thứ 2 theo kịch bản đang chọn (1 Trang A4 HTML / In PDF)",
+            data=t3_brief_html.encode("utf-8"),
+            file_name="causalshield_monday_action_brief.html",
+            mime="text/html",
+            key="dl_tab3_monday_brief",
+            help="Xuất báo cáo điều hành 1 trang A4 tiếng Việt tổng hợp 3 hành động tuần này (Cảnh báo sớm, Phân bổ Persuadables, Kiểm toán Công bằng).",
+        )
+
     # ------------------------------------------------------------------
     # TAB 4: DATA ETHICS, FAIRNESS AUDIT & TRANSPARENCY
     # ------------------------------------------------------------------
@@ -1656,7 +1933,7 @@ def main() -> None:
         )
         audit = run_fairness_audit(opt["selected_households"], protected_cols=["age_desc", "income_desc"], min_group_size=5)
 
-        e1, e2, e3 = st.columns(3)
+        e1, e2, e3, e4 = st.columns(4)
         status_label = {
             "PASS": "ĐẠT (PASS)",
             "WARN": "CẢNH BÁO CHÊNH LỆCH (WARN)",
@@ -1665,14 +1942,25 @@ def main() -> None:
         e1.metric(
             "Trạng thái Công bằng (Quy tắc 4/5 ≥ 0.80)",
             status_label,
-            help="Khi mô hình chỉ tối ưu lợi nhuận thuần túy, nó có thể ưu tiên nhóm thu nhập cao có giỏ hàng lớn. Cảnh báo WARN giúp doanh nghiệp chủ động tạo ưu đãi riêng cân bằng hơn.",
+            help="Khi mô hình chỉ tối ưu lợi nhuận thuần túy, nó có thể ưu tiên nhóm thu nhập cao có giỏ hàng lớn. Bật ô Ràng buộc Công bằng 4/5 ở Tab 3 để tự động cân bằng hạn ngạch sang ĐẠT (PASS).",
         )
         e2.metric(
+            "Chi phí đánh đổi công bằng (Price of Fairness)",
+            _fmt_money(float(f_sum.get("price_of_fairness", 0.0)), currency),
+            delta=(
+                f"-{float(f_sum.get('price_of_fairness_pct', 0.0)):.2f}% lãi tối đa (Đã bật 4/5)"
+                if enforce_fairness
+                else "Chưa bật ràng buộc ở Tab 3"
+            ),
+            delta_color="off",
+            help="Lượng lợi nhuận kỳ vọng đánh đổi để đảm bảo mọi nhóm tuổi và thu nhập đều đạt ngưỡng công bằng Disparate Impact ≥ 0.80.",
+        )
+        e3.metric(
             f"Số {unit_label} có tuổi/thu nhập được kiểm toán",
             f"{audit['n_audited']} / {audit['n_total']}",
             help="Số lượng khách có khai báo độ tuổi hoặc thu nhập hợp lệ (khác Unknown) trong tập dữ liệu đang xem.",
         )
-        e3.metric(
+        e4.metric(
             "Tỷ lệ thiếu tuổi/thu nhập (Unknown)",
             f"{audit['missing_demographics_pct']:.1f}%",
             help="Hệ thống luôn công khai tỷ lệ thiếu thông tin nhân khẩu học thay vì tự bịa hoặc loại bỏ khách hàng.",

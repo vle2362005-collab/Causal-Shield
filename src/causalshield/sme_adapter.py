@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+import re
 from typing import Any
 import numpy as np
 import pandas as pd
@@ -15,6 +16,200 @@ from causalshield.optimizer import optimize_promotion_budget
 
 REQUIRED_INVOICE_COLS: set[str] = {"ma_khach_hang", "ngay_mua", "thanh_tien"}
 REQUIRED_CAMPAIGN_COLS: set[str] = {"ma_khach_hang"}
+
+SYNTHETIC_SME_BENCHMARK_LABEL: str = (
+    "Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 300 khách · 3 chi nhánh TP.HCM · VNĐ)"
+)
+
+_INVOICE_COL_ALIASES: dict[str, set[str]] = {
+    "ma_khach_hang": {
+        "ma_khach_hang",
+        "mã khách hàng",
+        "ma khach hang",
+        "mã kh",
+        "ma kh",
+        "số điện thoại",
+        "so dien thoai",
+        "điện thoại",
+        "dien thoai",
+        "sdt",
+        "sđt",
+        "customerid",
+        "customer_id",
+        "customer id",
+    },
+    "ngay_mua": {
+        "ngay_mua",
+        "ngày mua",
+        "ngay mua",
+        "ngày chứng từ",
+        "ngay chung tu",
+        "ngày bán",
+        "ngay ban",
+        "thời gian",
+        "thoi gian",
+        "ngày tạo",
+        "ngay tao",
+        "invoicedate",
+        "invoice_date",
+        "invoice date",
+        "date",
+    },
+    "thanh_tien": {
+        "thanh_tien",
+        "thành tiền",
+        "thanh tien",
+        "khách cần trả",
+        "khach can tra",
+        "tổng tiền hàng",
+        "tong tien hang",
+        "tổng cộng",
+        "tong cong",
+        "doanh thu",
+        "amount",
+        "total",
+        "sales",
+        "sales_value",
+    },
+    "chi_nhanh": {
+        "chi_nhanh",
+        "chi nhánh",
+        "chi nhanh",
+        "cửa hàng",
+        "cua hang",
+        "country",
+        "store",
+        "store_id",
+        "branch",
+    },
+    "nhom_hang": {
+        "nhom_hang",
+        "nhóm hàng",
+        "nhom hang",
+        "ngành hàng",
+        "nganh hang",
+        "danh mục",
+        "danh muc",
+        "description",
+        "category",
+        "department",
+    },
+    "do_tuoi": {"do_tuoi", "độ tuổi", "do tuoi", "age", "age_desc"},
+    "thu_nhap": {"thu_nhap", "thu nhập", "thu nhap", "income", "income_desc"},
+}
+
+_QTY_ALIASES: set[str] = {"quantity", "qty", "so_luong", "số lượng", "so luong"}
+_PRICE_ALIASES: set[str] = {"unitprice", "unit_price", "unit price", "price", "don_gia", "đơn giá", "don gia"}
+
+_CAMPAIGN_COL_ALIASES: dict[str, set[str]] = {
+    "ma_khach_hang": _INVOICE_COL_ALIASES["ma_khach_hang"],
+    "ngay_gui_ma": {
+        "ngay_gui_ma",
+        "ngày gửi mã",
+        "ngay gui ma",
+        "ngày gửi",
+        "ngay gui",
+        "campaigndate",
+        "campaign_date",
+        "campaign date",
+        "sent_date",
+    },
+    "ten_chien_dich": {"ten_chien_dich", "tên chiến dịch", "ten chien dich", "campaign", "campaign_name"},
+}
+
+
+def _clean_money_series(series: pd.Series) -> pd.Series:
+    """Parse numeric or formatted currency strings ('350,000', '350.000 đ', '2.55') cleanly."""
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce").fillna(0.0)
+
+    def _parse_val(val: Any) -> float:
+        if val is None or (isinstance(val, float) and np.isnan(val)):
+            return 0.0
+        txt = str(val).strip()
+        if not txt or txt.lower() in {"nan", "none", "null"}:
+            return 0.0
+        txt = re.sub(r"[đ₫$€£\s]|vnd|usd", "", txt, flags=re.IGNORECASE)
+        txt = txt.replace(",", "")
+        if re.match(r"^[+-]?\d{1,3}(\.\d{3})+$", txt):
+            txt = txt.replace(".", "")
+        try:
+            return float(txt)
+        except ValueError:
+            return 0.0
+
+    return series.map(_parse_val).astype(float)
+
+
+def _clean_id_series(series: pd.Series) -> pd.Series:
+    """Normalize customer phone/ID strings, stripping float '.0' suffixes and flagging missing IDs as empty."""
+    def _norm(v: Any) -> str:
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            return ""
+        s = str(v).strip()
+        if s.lower() in {"", "nan", "none", "null", "<na>"}:
+            return ""
+        return re.sub(r"\.0$", "", s)
+
+    return series.map(_norm)
+
+
+def normalize_sme_columns(
+    invoices_df: pd.DataFrame,
+    campaign_df: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """Auto-map Vietnamese KiotViet/Sapo diacritic headers and English UCI Online Retail headers."""
+    inv = invoices_df.copy()
+    lower_to_orig = {str(c).strip().lower(): c for c in inv.columns}
+
+    rename_inv: dict[Any, str] = {}
+    for canonical, aliases in _INVOICE_COL_ALIASES.items():
+        if canonical in inv.columns:
+            continue
+        for alias in aliases:
+            if alias in lower_to_orig:
+                rename_inv[lower_to_orig[alias]] = canonical
+                break
+    if rename_inv:
+        inv = inv.rename(columns=rename_inv)
+
+    # UCI Online Retail support: synthesize `thanh_tien = Quantity * UnitPrice` when total column is absent
+    if "thanh_tien" not in inv.columns:
+        lower_after = {str(c).strip().lower(): c for c in inv.columns}
+        qty_col = next((lower_after[a] for a in _QTY_ALIASES if a in lower_after), None)
+        price_col = next((lower_after[a] for a in _PRICE_ALIASES if a in lower_after), None)
+        if qty_col is not None and price_col is not None:
+            qty_num = _clean_money_series(inv[qty_col])
+            price_num = _clean_money_series(inv[price_col])
+            inv["thanh_tien"] = (qty_num * price_num).round(4)
+
+    if "thanh_tien" in inv.columns:
+        inv["thanh_tien"] = _clean_money_series(inv["thanh_tien"])
+
+    if "ma_khach_hang" in inv.columns:
+        inv["ma_khach_hang"] = _clean_id_series(inv["ma_khach_hang"])
+        inv = inv[inv["ma_khach_hang"] != ""].copy()
+
+    if campaign_df is None:
+        return inv, None
+
+    camp = campaign_df.copy()
+    camp_lower = {str(c).strip().lower(): c for c in camp.columns}
+    rename_camp: dict[Any, str] = {}
+    for canonical, aliases in _CAMPAIGN_COL_ALIASES.items():
+        if canonical in camp.columns:
+            continue
+        for alias in aliases:
+            if alias in camp_lower:
+                rename_camp[camp_lower[alias]] = canonical
+                break
+    if rename_camp:
+        camp = camp.rename(columns=rename_camp)
+    if "ma_khach_hang" in camp.columns:
+        camp["ma_khach_hang"] = _clean_id_series(camp["ma_khach_hang"])
+        camp = camp[camp["ma_khach_hang"] != ""].copy()
+
+    return inv, camp
 
 
 def hash_customer_id(raw_id: Any) -> str:
@@ -161,21 +356,25 @@ def build_sme_household_panel(
     Any customer in `invoices_df` (with history before `campaign_start_date`) who does NOT appear in
     `campaign_df` automatically becomes part of the Natural Control Group (`treated = 0`).
     """
-    missing_inv = REQUIRED_INVOICE_COLS - set(invoices_df.columns)
+    inv_norm, camp_norm = normalize_sme_columns(invoices_df, campaign_df)
+    assert camp_norm is not None
+
+    missing_inv = REQUIRED_INVOICE_COLS - set(inv_norm.columns)
     if missing_inv:
         raise ValueError(
             f"File Hóa đơn thiếu cột bắt buộc: {', '.join(sorted(missing_inv))}. "
-            "Cần tối thiểu các cột: ma_khach_hang, ngay_mua, thanh_tien."
+            "Cần tối thiểu các cột: ma_khach_hang (hoặc Số điện thoại / CustomerID), "
+            "ngay_mua (hoặc Ngày chứng từ / InvoiceDate), thanh_tien (hoặc Khách cần trả / Quantity + UnitPrice)."
         )
-    missing_camp = REQUIRED_CAMPAIGN_COLS - set(campaign_df.columns)
+    missing_camp = REQUIRED_CAMPAIGN_COLS - set(camp_norm.columns)
     if missing_camp:
         raise ValueError(
             f"File Danh sách khuyến mãi thiếu cột bắt buộc: {', '.join(sorted(missing_camp))}. "
-            "Cần tối thiểu cột: ma_khach_hang."
+            "Cần tối thiểu cột: ma_khach_hang (hoặc Số điện thoại / CustomerID)."
         )
 
-    inv = invoices_df.copy()
-    camp = campaign_df.copy()
+    inv = inv_norm
+    camp = camp_norm
 
     inv["raw_id"] = inv["ma_khach_hang"].astype(str).str.strip()
     camp["raw_id"] = camp["ma_khach_hang"].astype(str).str.strip()
@@ -430,11 +629,11 @@ def build_sme_weekly_panel(
     campaign_df: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Aggregate raw SME POS invoices into contiguous weekly `(store_cluster, department, week_no)` series."""
-    missing_inv = REQUIRED_INVOICE_COLS - set(invoices_df.columns)
+    inv, camp_norm = normalize_sme_columns(invoices_df, campaign_df)
+    missing_inv = REQUIRED_INVOICE_COLS - set(inv.columns)
     if missing_inv:
         raise ValueError(f"File Hóa đơn thiếu cột bắt buộc: {', '.join(sorted(missing_inv))}.")
-
-    inv = invoices_df.copy()
+    campaign_df = camp_norm
     inv["raw_id"] = inv["ma_khach_hang"].astype(str).str.strip()
     inv["dt"] = pd.to_datetime(inv["ngay_mua"], errors="coerce")
     inv = inv.dropna(subset=["dt"]).copy()

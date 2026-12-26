@@ -113,3 +113,18 @@ def test_causal_core_computes_ate_att_atc_and_counterfactual_treated_spend(synth
     assert neg_eff["atc_to_att_ratio"] is None
     assert neg_eff["missed_persuadables_pct"] == 100.0
 
+
+def test_causal_core_outputs_unobserved_confounder_sensitivity_curve_and_dml_refutations(synthetic_confounded_hh_panel):
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    assert "sensitivity_curve" in res
+    sens = res["sensitivity_curve"]
+    assert {"confounder_multiple", "r2_t", "r2_y", "max_bias", "adjusted_ate_lower", "adjusted_ate_upper", "robust_positive"}.issubset(
+        sens.columns
+    )
+    assert len(sens) >= 5
+    assert sens.iloc[0]["max_bias"] == 0.0
+    # Refutations must include LinearDML check alongside DoWhy Back-door OLS and pass 80% subset consistency
+    assert "LinearDML" in set(res["refutations"]["refuted_estimator"])
+    dml_refs = res["refutations"][res["refutations"]["refuted_estimator"] == "LinearDML"]
+    assert bool(dml_refs["passed"].all()) is True
+

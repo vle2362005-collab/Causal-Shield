@@ -81,6 +81,61 @@ def _rct_qini_curve(
     return pd.DataFrame(rows), qini_coeff, auuc, uplift_20, uplift_30
 
 
+def _realized_rct_profit_table(
+    y_rct: np.ndarray,
+    t_rct: np.ndarray,
+    scores_map: dict[str, np.ndarray],
+    pct_budgets: tuple[int, ...] = (20, 30, 50),
+    margin_rate: float = 0.40,
+    promo_cost: float = 0.15,
+) -> pd.DataFrame:
+    """Evaluate targeting policies NON-CIRCULARLY using actual randomized holdout arm differences."""
+    n = len(y_rct)
+    t1_all = int(np.sum(t_rct == 1))
+    t0_all = int(np.sum(t_rct == 0))
+    overall_ate = float(np.mean(y_rct[t_rct == 1]) - np.mean(y_rct[t_rct == 0])) if (t1_all > 0 and t0_all > 0) else 0.0
+
+    rows: list[dict[str, Any]] = []
+    for pct in pct_budgets:
+        k = max(2, int(round((pct / 100.0) * n)))
+        cost_k = float(k * promo_cost)
+        for strat, scores in scores_map.items():
+            ord_idx = np.argsort(-scores, kind="mergesort")[:k]
+            yk, tk = y_rct[ord_idx], t_rct[ord_idx]
+            n1, n0 = int(np.sum(tk == 1)), int(np.sum(tk == 0))
+            ate_k = float(np.mean(yk[tk == 1]) - np.mean(yk[tk == 0])) if (n1 > 0 and n0 > 0) else 0.0
+            inc_rev = ate_k * k
+            net_prof = inc_rev * margin_rate - cost_k
+            roi = (100.0 * net_prof / cost_k) if cost_k > 1e-12 else 0.0
+            rows.append(
+                {
+                    "pct_budget": int(pct),
+                    "strategy": strat,
+                    "n_targeted": int(k),
+                    "realized_ate_lift": round(ate_k, 4),
+                    "realized_inc_revenue": round(inc_rev, 2),
+                    "total_cost": round(cost_k, 2),
+                    "realized_net_profit": round(net_prof, 2),
+                    "realized_roi_pct": round(roi, 2),
+                }
+            )
+        rand_rev = overall_ate * k
+        rand_prof = rand_rev * margin_rate - cost_k
+        rows.append(
+            {
+                "pct_budget": int(pct),
+                "strategy": "Random",
+                "n_targeted": int(k),
+                "realized_ate_lift": round(overall_ate, 4),
+                "realized_inc_revenue": round(rand_rev, 2),
+                "total_cost": round(cost_k, 2),
+                "realized_net_profit": round(rand_prof, 2),
+                "realized_roi_pct": round((100.0 * rand_prof / cost_k) if cost_k > 1e-12 else 0.0, 2),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def _cross_fitted_ipw_ate(X: np.ndarray, T: np.ndarray, Y: np.ndarray, random_state: int) -> float:
     n_splits = min(5, max(2, int(min(np.sum(T == 1), np.sum(T == 0)) // 2)))
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
@@ -212,6 +267,16 @@ def run_hillstrom_bias_recovery(
     )
     uplift_curves = pd.concat([curve_causal, curve_rfm, curve_pred, curve_rand], ignore_index=True)
 
+    rct_profit_table = _realized_rct_profit_table(
+        y_rct=Y_hold,
+        t_rct=T_hold,
+        scores_map={
+            "CausalShield": cf_scores_hold,
+            "RFM": rfm_scores_hold,
+            "PredictiveML": pred_scores_hold,
+        },
+    )
+
     summary_metrics = {
         "treatment_arm": treatment_arm,
         "bias_strength": bias_strength,
@@ -234,5 +299,6 @@ def run_hillstrom_bias_recovery(
         "ground_truth_ate": round(gt_ate, 4),
         "ate_recovery": ate_recovery,
         "uplift_curves": uplift_curves,
+        "rct_profit_table": rct_profit_table,
         "summary_metrics": summary_metrics,
     }

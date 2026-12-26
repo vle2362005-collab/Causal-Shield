@@ -18,6 +18,12 @@ def test_hillstrom_bias_recovery_reduces_naive_error(mini_hillstrom_df):
     assert {"qini_causal", "qini_rfm", "qini_predictive", "auuc_causal", "uplift_at_20_causal", "uplift_at_30_causal"}.issubset(
         res["summary_metrics"].keys()
     )
+    assert "rct_profit_table" in res
+    p_tbl = res["rct_profit_table"]
+    assert {"pct_budget", "strategy", "n_targeted", "realized_ate_lift", "realized_net_profit", "realized_roi_pct"}.issubset(
+        p_tbl.columns
+    )
+    assert {"CausalShield", "RFM", "PredictiveML", "Random"}.issubset(set(p_tbl["strategy"]))
 
 
 def test_packaging_compatibility_for_streamlit_cloud_and_numpy():

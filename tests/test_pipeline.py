@@ -34,7 +34,11 @@ def test_end_to_end_pipeline_builds_compact_ui_cache(mini_dunnhumby_dir, mini_hi
         "dr_ope_summary",
         "hillstrom_recovery",
         "hillstrom_curves",
+        "hillstrom_rct_profit",
         "hillstrom_metrics",
+        "sensitivity_curve",
+        "cannibalization_table",
+        "cannibalization_summary",
         "default_fairness_summary",
     ]:
         assert key in loaded, f"Missing expected cache key: {key}"

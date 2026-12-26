@@ -1,0 +1,9 @@
+{
+  "n_commodities_analyzed": 8,
+  "n_cannibalized_commodities": 6,
+  "avg_cannibalization_ratio_pct": 34.99,
+  "worst_commodity": "BAKED BREAD/BUNS/ROLLS",
+  "worst_cannibalization_ratio_pct": 82.13,
+  "estimator": "Two-Way Fixed Effects (Store FE + Week FE)",
+  "comparison_mode": "national_vs_private_brand"
+}

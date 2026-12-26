@@ -355,6 +355,47 @@ def test_streamlit_renders_att_atc_breakdown_and_individual_potential_outcomes_i
     assert "cs-po-card" in all_md_sme
 
 
+def test_streamlit_renders_phase1_phase2_controls_fairness_rebalance_and_brief_export(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+
+    assert not at.exception
+    assert len(at.info) == 0
+
+    all_md = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert "Cinelli" in all_md
+    assert "Two-Way Fixed Effects" in all_md
+    assert "Synthetic Benchmark" in all_md
+
+    # Toggle Tab 3 risk_mode to conservative LCB and enforce_fairness ON
+    risk_widgets = [r for r in at.radio if r.key == "tab3_risk_mode"] + [s for s in at.selectbox if s.key == "tab3_risk_mode"]
+    assert len(risk_widgets) == 1
+    at = risk_widgets[0].set_value("conservative").run(timeout=45)
+    assert not at.exception
+    assert len(at.info) == 0
+
+    fair_cbs = [cb for cb in at.checkbox if cb.key == "tab3_enforce_fairness"]
+    assert len(fair_cbs) == 1
+    at = fair_cbs[0].set_value(True).run(timeout=45)
+    assert not at.exception
+    assert len(at.info) == 0
+
+    all_md_after = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert "Price of Fairness" in all_md_after or "Chi phí đánh đổi công bằng" in all_md_after
+
+
+
 
 
 
