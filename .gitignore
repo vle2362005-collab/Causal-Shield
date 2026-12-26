@@ -11,4 +11,5 @@ artifacts/*
 !artifacts/ui_cache/**
 .DS_Store
 Thumbs.db
+~$*
 .env

@@ -5,12 +5,12 @@
 - **Bộ Slide đồng bộ 3 định dạng (9 slide chính + 2 slide Phụ lục Q&A = 11 slide):**
   - Bản Web tương tác: `docs/CausalShield-C36-BanKet-Slides.html`
   - Bản PDF Full-HD: `docs/CausalShield-C36-BanKet-Slides.pdf`
-  - Bản PowerPoint có sẵn Speaker Notes: `docs/CausalShield-C36-BanKet-v2.pptx` *(ghi đè sang `CausalShield-C36-BanKet.pptx` ngay khi đóng cửa sổ PowerPoint cũ)*
-- **Chuẩn kiểm soát nhịp độ:** Tổng lời thoại đã gọt gọn đúng **~560 từ** (~3 phút 55 giây nói ở tốc độ 143 từ/phút + ~40 giây thao tác chuyển slide/tab = **về đích chuẩn ở 4 phút 35 giây**, dư 25 giây an toàn, tuyệt đối không bị cắt lời!).
+  - Bản PowerPoint có sẵn Speaker Notes: `docs/CausalShield-C36-BanKet.pptx`
+- **Chuẩn kiểm soát nhịp độ:** Tổng lời thoại đã gọt gọn đúng **~530 từ** (~3 phút 45 giây nói + ~45 giây thao tác chuyển slide/tab = **về đích chuẩn ở 4 phút 30 giây**, dư 30 giây an toàn, tuyệt đối không bị cắt lời!).
 
 ---
 
-## PHẦN 1 — KỊCH BẢN NÓI CÔ ĐỌNG CHUẨN TỪNG GIÂY (~560 TỪ · VỀ ĐÍCH 4P35S)
+## PHẦN 1 — KỊCH BẢN NÓI CÔ ĐỌNG CHUẨN TỪNG GIÂY (~530 TỪ · VỀ ĐÍCH 4P30S)
 
 ### 1. KỂ CÂU CHUYỆN ĐỀ TÀI (0:00 – 0:55 · 55 giây)
 
@@ -76,27 +76,27 @@
 
 ---
 
-## PHẦN 2 — BỘ GIÁP CHỐNG 5 CÂU HỎI "BẮT SỐNG" KHÓ NHẤT CỦA BGK BẢNG C
+## PHẦN 2 — HỎI ĐÁP CHUYÊN SÂU VỀ THỐNG KÊ NHÂN QUẢ & KINH TẾ LƯỢNG (TECHNICAL Q&A)
 
-### 1. Bẫy 1 — `ate_discovered = -$4.68` vs `ate_full_backdoor = +$7.51` & đường cong `Cinelli-Hazlett OVB` tụt âm ngay ở `0.25×`?
-- **Trả lời đanh thép, đúng chuẩn Thống kê:**
-  > *"Dạ hai con số này phản ánh cùng một sự thật thống kê mà hệ thống đã công khai minh bạch bằng khoảng tin cậy 95% `[-$50.49, +$65.52]` ngay trên thẻ ATE: **tác động trung bình toàn cục (`ATE`) trên toàn bộ 2.500 hộ là nhỏ và không khác 0 có ý nghĩa thống kê**, vì hơn 70% khách hàng là VIP tự mua hoặc không phản hồi làm loãng trung bình. Chính vì phát đại trà toàn tệp là mong manh và lỗ, CausalShield **tuyệt đối không ra quyết định dựa trên ATE toàn cục**, mà lọc riêng phân khúc dị biệt **Persuadables** có CATE cao vượt ngưỡng hòa vốn, đồng thời trang bị chế độ **Thận trọng LCB** ở Tab 3 chỉ chọn 48 hộ có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn (đẩy ROI lên `76,9%`)."*
+### 1. Câu hỏi 1 — Vì sao `ate_discovered = -$4.68` khác `ate_full_backdoor = +$7.51` & đường cong `Cinelli-Hazlett OVB` cắt mốc 0 ở `0.25×`?
+- **Giải trình Thống kê:**
+  > *"Hai con số này phản ánh cùng một sự thật thống kê mà hệ thống đã công khai minh bạch bằng khoảng tin cậy 95% `[-$50.49, +$65.52]` ngay trên thẻ ATE: **tác động trung bình toàn cục (`ATE`) trên toàn bộ 2.500 hộ là nhỏ và không khác 0 có ý nghĩa thống kê**, vì hơn 70% khách hàng là VIP tự mua hoặc không phản hồi làm loãng trung bình. Chính vì phát đại trà toàn tệp là mong manh và dễ lỗ, CausalShield **tuyệt đối không ra quyết định dựa trên ATE toàn cục**, mà lọc riêng phân khúc dị biệt **Persuadables** có CATE cao vượt ngưỡng hòa vốn, đồng thời trang bị chế độ **Thận trọng LCB** ở Tab 3 chỉ chọn 48 hộ có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn (đẩy ROI lên `76,9%`)."*
 
-### 2. Bẫy 2 — Trên bảng Hillstrom RCT ở Tab 2, mức 30% `RFM (+$1.972)` nhỉnh hơn `CausalShield (+$1.908)` và `Qini RFM (+1.194) > Qini CS (+1.161)`?
-- **Trả lời trung thực, bản lĩnh:**
-  > *"Dạ nhóm công khai đủ cả 3 mốc 20%, 30%, 50% không giấu bất kỳ dòng nào. Trong bộ Hillstrom đặc thù (chi phí gửi email rất rẻ `$0.15`, không có hiện tượng mất biên lãi nặng trên VIP như voucher giảm tiền mặt ở siêu thị), biến lịch sử chi tiêu (`RFM`) trùng khớp mạnh với nhóm phản hồi ở vùng giữa 30%. Tuy nhiên khi ngân sách bị siết chặt ở **Top 20%** (`+$1.409` vs `+$1.304`) hoặc mở rộng **50%** (`+$2.998` vs `+$2.688`), CausalShield đều thắng RFM và **đè bẹp PredictiveML ở mọi mức ngân sách** (`Qini +1.161` vs `-739`). Còn sang bài toán bán lẻ có chi phí voucher tiền mặt lớn (Dunnhumby `$5` hay SME `40.000 đ`), RFM lập tức lỗ nặng vì phát mã cho VIP tự mua."*
+### 2. Câu hỏi 2 — Trên bảng Hillstrom RCT ở Tab 2, vì sao ở mức 30% ngân sách `RFM (+$1.972)` nhỉnh hơn `CausalShield (+$1.908)`?
+- **Giải trình Thực nghiệm:**
+  > *"Nhóm công khai đầy đủ cả 3 mốc 20%, 30%, 50% không lược bỏ bất kỳ dòng nào. Trong bộ Hillstrom đặc thù (chi phí gửi email rất rẻ `$0.15`, không có hiện tượng mất biên lãi nặng trên VIP như voucher giảm tiền mặt ở siêu thị), biến lịch sử chi tiêu (`RFM`) trùng khớp mạnh với nhóm phản hồi ở vùng giữa 30%. Tuy nhiên khi ngân sách bị siết chặt ở **Top 20%** (`+$1.409` vs `+$1.304`) hoặc mở rộng **50%** (`+$2.998` vs `+$2.688`), CausalShield đều vượt RFM và **vượt xa PredictiveML ở mọi mức ngân sách** (`Qini +1.161` vs `-739`). Còn sang bài toán bán lẻ có chi phí voucher tiền mặt lớn (Dunnhumby `$5` hay SME `40.000 đ`), RFM lập tức lỗ sâu vì phát mã cho VIP tự mua."*
 
-### 3. Bẫy 3 — Trong bảng `Two-Way Fixed Effects Cannibalization` (Tab 2), sao ngành `FRZN MEAT/MEAT DINNERS` có `Direct Lift = -$20.80`?
-- **Trả lời chuẩn Kinh tế lượng:**
-  > *"Dạ thầy/cô soi rất sắc! `Two-Way Fixed Effects (Store FE + Week FE)` khử sạch khác biệt cố định giữa các cửa hàng và mùa vụ chung toàn chuỗi, nhưng **chưa khử được nội sinh động cấp mặt hàng** khi quản lý siêu thị đưa nhóm thịt đông lạnh tồn kho bán chậm lên chương trình xả hàng. Vì vậy hệ thống trung thực gắn nhãn cảnh báo **'Khuyến mãi kém hiệu quả'** thay vì kết luận giảm giá làm sụt cầu, và để khử nốt nội sinh động này ở bước nghiên cứu tiếp theo cần dùng biến công cụ (Instrumental Variables — ví dụ giá bán sỉ từ nhà sản xuất)."*
+### 3. Câu hỏi 3 — Trong bảng `Two-Way Fixed Effects Cannibalization` (Tab 2), vì sao ngành `FRZN MEAT/MEAT DINNERS` có `Direct Lift = -$20.80`?
+- **Giải trình Kinh tế lượng:**
+  > *"`Two-Way Fixed Effects (Store FE + Week FE)` khử sạch khác biệt cố định giữa các cửa hàng và mùa vụ chung toàn chuỗi, nhưng **chưa khử được nội sinh động cấp mặt hàng** khi quản lý siêu thị đưa nhóm thịt đông lạnh tồn kho bán chậm lên chương trình xả hàng. Vì vậy hệ thống trung thực gắn nhãn cảnh báo **'Khuyến mãi kém hiệu quả'** thay vì kết luận giảm giá làm sụt cầu; để khử nốt nội sinh động này ở bước nghiên cứu tiếp theo có thể kết hợp thêm biến công cụ (Instrumental Variables — ví dụ giá bán sỉ từ nhà sản xuất)."*
 
-### 4. Bẫy 4 — Bộ `4/5 Fairness Quota Rebalancer` cân bằng cùng lúc cả Tuổi và Thu nhập thế nào để không bị lặp vòng vô tận?
-- **Trả lời gọn, sắc (ghi điểm Thuật toán cực mạnh):**
-  > *"Trong `optimizer.py`, nhóm thiết kế thuật toán tối ưu rời rạc dẫn hướng bởi hàm thế hai tầng $(\Phi, \Psi)$: trong đó $\Phi = \sum \max(0, 0.80 - \text{DI}_g)$ đo tổng độ thiếu hụt dưới chuẩn 4/5 của mọi phân nhóm, còn $\Psi$ đo tổng tỷ lệ vượt trần của các nhóm dẫn đầu để phá thế hòa đa thuộc tính. Ở mỗi bước, thuật toán chỉ chấp nhận phép hoán đổi hộ khách hàng làm giảm nghiêm ngặt $(\Phi, \Psi)$ với tỷ suất hy sinh lợi nhuận thấp nhất trên mỗi đơn vị công bằng tăng thêm — nhờ vậy hội tụ hữu hạn 100% sang `PASS` trong vài mili-giây mà không cần cài solver MILP nặng trên Cloud."*
+### 4. Câu hỏi 4 — Bộ `4/5 Fairness Quota Rebalancer` cân bằng đồng thời cả Tuổi và Thu nhập thế nào để đảm bảo hội tụ?
+- **Giải trình Thuật toán Tối ưu:**
+  > *"Trong `optimizer.py`, nhóm thiết kế thuật toán tối ưu rời rạc dẫn hướng bởi hàm thế hai tầng $(\Phi, \Psi)$: trong đó $\Phi = \sum \max(0, 0.80 - \text{DI}_g)$ đo tổng độ thiếu hụt dưới chuẩn 4/5 của mọi phân nhóm, còn $\Psi$ đo tổng tỷ lệ vượt trần của các nhóm dẫn đầu để phá thế hòa đa thuộc tính. Ở mỗi bước, thuật toán chỉ chấp nhận phép hoán đổi hộ khách hàng làm giảm nghiêm ngặt $(\Phi, \Psi)$ với tỷ suất hy sinh lợi nhuận thấp nhất trên mỗi đơn vị công bằng tăng thêm — nhờ vậy hội tụ hữu hạn sang `PASS` trong vài mili-giây mà không cần cài solver MILP nặng trên Cloud."*
 
-### 5. Bẫy 5 — Cặp file `data/sample_real_uci_sme/` có phải 100% dữ liệu thật và tỷ giá quy đổi thế nào?
-- **Trả lời minh bạch 100%:**
-  > *"File 1 (`uci_online_retail_invoices.csv`) là **1.443 giỏ hóa đơn thật 100%** từ bộ chuẩn học thuật **UCI Online Retail (`DOI: 10.24432/C5BW33`)** giữ nguyên cả cột đơn giá gốc Bảng Anh `UnitPrice_GBP`, quy đổi theo thang đơn vị sức mua bán lẻ `1 GBP = 10.000 đ` để giỏ hàng khớp trực tiếp với thang voucher `40.000 đ` trên Tab 5 mà không chỉnh sửa bất kỳ giao dịch tháng 11 nào. File 2 mô phỏng nhật ký nhân viên lọc nhóm chi tiêu cao trước ngày `01/11/2011` gửi thông báo — khi kéo thả lên Tab 5, BGK sẽ thấy BI trừ ngang bị lừa báo dương `+103.016 đ`, còn CausalShield bóc trần ngay ảo giác VIP và chặn lãng phí 214 khách tự mua!"*
+### 5. Câu hỏi 5 — Cặp file `data/sample_real_uci_sme/` có nguồn gốc thế nào và vì sao quy đổi tỷ giá đơn vị bán lẻ?
+- **Giải trình Dữ liệu:**
+  > *"File 1 (`uci_online_retail_invoices.csv`) là **1.443 giỏ hóa đơn thực tế** trích từ bộ chuẩn học thuật **UCI Online Retail (`DOI: 10.24432/C5BW33`, CC BY 4.0)** giữ nguyên cột đơn giá gốc Bảng Anh `UnitPrice_GBP`, quy đổi theo thang đơn vị sức mua bán lẻ `1 GBP = 10.000 đ` để giỏ hàng khớp trực tiếp với thang voucher `40.000 đ` trên Tab 5 mà không chỉnh sửa bất kỳ giao dịch tháng 11 nào. File 2 mô phỏng nhật ký lọc nhóm chi tiêu cao trước ngày `01/11/2011` gửi thông báo — khi nạp vào Tab 5, báo cáo BI trừ ngang bị nhiễu báo dương `+103.016 đ`, còn CausalShield bóc tách ngay thiên lệch VIP và chặn lãng phí 214 khách tự mua."*
 
 ---
 

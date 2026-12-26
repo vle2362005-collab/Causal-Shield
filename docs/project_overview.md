@@ -6,7 +6,8 @@
 
 - **Tên đề tài (Tiếng Việt):** **CausalShield – Trí Tuệ Nhân Quả Dữ Liệu Bán Hàng: Tối Ưu Khuyến Mãi Và Cảnh Báo Sụt Giảm Cho Doanh Nghiệp SME**
 - **Tên đề tài (Tiếng Anh):** *CausalShield: Accessible Causal Intelligence for SME Promotion Optimization and Sales Early-Warning*
-- **Cuộc thi:** IT Got Talent — **Bảng C: Khoa học Dữ liệu (Data Science)**
+- **Cuộc thi:** HUTECH IT Got Talent — **Bảng C: Khoa học Dữ liệu (Data Science) · Đội C36**
+- **Ứng dụng Live Cloud (24/7):** https://causalshield.streamlit.app
 - **Mã nguồn GitHub:** https://github.com/vle2362005-collab/Causal-Shield.git
 - **Định vị cốt lõi:**  
   > *CausalShield không thay thế phần mềm bán hàng (POS/CRM) hay hứa giải quyết 100% mọi biến động bên ngoài — mà là **mảnh ghép trí tuệ nhân quả (Causal Intelligence Layer)** giúp doanh nghiệp vừa và nhỏ (SME) thu hẹp khoảng cách công nghệ với các tập đoàn lớn (Uber, Booking.com, Wayfair, Meituan) ngay trên dữ liệu bán hàng POS sẵn có, tối ưu ngân sách khuyến mãi và cảnh báo sớm sụt giảm doanh số có kiểm chứng khoa học.*
@@ -14,12 +15,12 @@
 ### Độ khớp với Thể lệ Bảng C (Khoa học Dữ liệu)
 | Tiêu chí Bảng C | Cách CausalShield đáp ứng |
 |---|---|
-| **Làm sạch & tích hợp Big Data** | Xử lý out-of-core >39,4 triệu bản ghi liên kết 8 bảng (*Dunnhumby Complete Journey*) bằng DuckDB thành Parquet gọn nhẹ. |
-| **Phân tích thống kê, hành vi & xu hướng** | Ứng dụng trọn bộ **Khám phá Nhân quả (Temporal PC + GES BIC)**, **Khung Kết quả Tiềm năng (`ATE / ATT / ATC` & mô phỏng cá nhân `ITE ≈ CATE`)** và **Suy luận Nhân quả (`do-calculus`, `Deconfounding`)** phân loại 4 nhóm hành vi (*Persuadables, Sure Things, Lost Causes, Sleeping Dogs*). |
-| **Mô hình dự báo & Phát hiện bất thường** | LightGBM chuẩn hóa theo nền + **Split Conformal Prediction** (bảo chứng độ phủ $1-\alpha$) phát hiện sớm sụt giảm kèm SHAP nguyên nhân gốc. |
-| **Tối ưu hóa vận hành & Hỗ trợ ra quyết định** | Bộ tối ưu phân bổ ngân sách khuyến mãi có ràng buộc (*Filter-Coupled What-If Profit Optimizer*) quy đổi thẳng ra lợi nhuận ròng & ROI. |
-| **Trực quan hóa phục vụ quản trị** | Giao diện **Clean Light Editorial 5 Tab** bằng Streamlit + Plotly, tích hợp trạm nạp CSV KiotViet/Sapo (VNĐ) đồng bộ trực tiếp toàn bộ Tab 1–5. |
-| **Phương pháp luận chặt, minh bạch & Đạo đức dữ liệu** | Hệ thống kiểm chứng 4 tầng (Hillstrom RCT ground truth, Overlap/SMD < 0.1, 3 Refutation Tests, OOF DR-OPE), 100% không PII, tích hợp *Fairness Audit (Disparate Impact $\ge 0.80$)* và *Model Card*. |
+| **Làm sạch & tích hợp Big Data** | Xử lý out-of-core **39.609.514 bản ghi** liên kết 8 bảng (*Dunnhumby Complete Journey*) bằng DuckDB thành UI Cache gọn nhẹ (`0,37 MB`). |
+| **Phân tích thống kê, hành vi & xu hướng** | Ứng dụng trọn bộ **Khám phá Nhân quả (Temporal PC + GES BIC)**, **Khung Kết quả Tiềm năng (`ATE / ATT / ATC` & mô phỏng cá nhân `ITE ≈ CATE`)**, **Suy luận Nhân quả (`do-calculus`, `Double ML`)** và **Kinh tế lượng `Two-Way Fixed Effects`** bóc tách tự ăn thịt kệ hàng (*Cannibalization vs. Halo*). |
+| **Mô hình dự báo & Phát hiện bất thường** | LightGBM chuẩn hóa theo nền + **Locally-Adaptive Split Conformal Prediction** (bảo chứng độ phủ $1-\alpha$, báo giả `3,92% ≤ 5%`) phát hiện sớm sụt giảm `3,2 tuần` kèm TreeSHAP nguyên nhân gốc. |
+| **Tối ưu hóa vận hành & Hỗ trợ ra quyết định** | Bộ tối ưu phân bổ ngân sách có ràng buộc (*Filter-Coupled What-If Profit Optimizer*), hỗ trợ khẩu vị rủi ro cận dưới **LCB (`ROI 76,9%`)**, **Ràng buộc Công bằng 4/5 (`WARN → PASS`, chi phí đánh đổi chỉ `1,02%`)** và xuất **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)**. |
+| **Trực quan hóa phục vụ quản trị** | Giao diện **Clean Light Editorial 5 Tab** bằng Streamlit + Plotly, tích hợp trạm nạp CSV KiotViet/Sapo & hóa đơn thật **UCI Online Retail** đồng bộ trực tiếp toàn bộ Tab 1–5. |
+| **Phương pháp luận chặt, minh bạch & Đạo đức dữ liệu** | Kiểm chứng đa tầng không vòng vo (Lãi thực Holdout Hillstrom RCT `+$1.408,81`, Overlap/SMD `< 0,10`, **5/5 Refutation Tests** cả OLS lẫn LinearDML, **Cinelli-Hazlett OVB**, OOF DR-OPE), ẩn danh `SHA-256` (0 PII) và *Model Card*. |
 
 ---
 
@@ -42,13 +43,14 @@ Trong bối cảnh hành vi khách hàng thay đổi nhanh và cạnh tranh kh�
 
 ```mermaid
 flowchart TD
-    A["Dunnhumby 8 Bảng (~39,4M bản ghi)"] --> B["Tầng 1: DuckDB Out-of-Core ETL\nChống rò rỉ DAY < START_DAY & WEEK < start_week\nIntent-to-Treat + Mã hóa Unknown"]
-    H["Hillstrom RCT (64K bản ghi)"] --> G["Tầng 3B: Benchmark Khôi phục Thiên lệch\nCố ý gây selection bias -> Đối chiếu RCT thật"]
-    B --> C["Tầng 2: LightGBM Chuẩn hóa\n+ Split Conformal Early-Warning\n+ SHAP Nguyên nhân gốc"]
-    B --> D["Tầng 3A: Lõi Suy luận Nhân quả\nDoWhy Back-door DAG + Overlap/SMD < 0.1\nEconML LinearDML & CausalForestDML\n3 Refutation Tests + Out-of-Fold DR-OPE"]
-    C -- "Filter-Coupled:\nCụm CH / Ngành hàng báo động" --> E["Tầng 4: What-If Profit Optimizer\n+ Fairness Audit (Disparate Impact >= 0.80)"]
+    A["Dunnhumby 8 Bảng (39,61M bản ghi)"] --> B["Tầng 1: DuckDB Out-of-Core ETL\nChống rò rỉ DAY < START_DAY & WEEK < start_week\nIntent-to-Treat + Mã hóa Unknown"]
+    U["KiotViet / UCI Online Retail CSV"] --> B
+    H["Hillstrom RCT (64K bản ghi)"] --> G["Tầng 3B: Benchmark Khôi phục Thiên lệch\n& Lãi thực Không vòng vo trên 21.307 Holdout"]
+    B --> C["Tầng 2: LightGBM Chuẩn hóa\n+ Locally-Adaptive Conformal 90%\n+ TreeSHAP Nguyên nhân gốc"]
+    B --> D["Tầng 3.0 - 3C: Khám phá DAG (PC + GES BIC)\nEconML LinearDML & CausalForestDML\n5/5 Refutations + Cinelli-Hazlett OVB\nTwo-Way Fixed Effects Cannibalization"]
+    C -- "Filter-Coupled:\nCụm CH / Ngành hàng báo động" --> E["Tầng 4: What-If Optimizer (Mean & LCB)\n+ 4/5 Fairness Quota Rebalancer\n+ Bản tin Hành động Sáng Thứ 2 (A4)"]
     D --> E
-    E --> F["UI Cache Gọn (< 50 MB Parquet/JSON)\n-> Streamlit Dashboard 4 Tab"]
+    E --> F["UI Cache Gọn (0,37 MB Parquet/JSON)\n-> Streamlit Cloud Dashboard 5 Tab"]
     G --> F
 ```
 
@@ -65,14 +67,15 @@ flowchart TD
 3. **Tầng 3 — Khám phá Nhân quả (Causal Discovery) + Lõi Suy luận Nhân quả & Kiểm chứng (`causal_discovery.py`, `causal_core.py`, `hillstrom_bench.py`):**
    - **Giải bài toán ngược (Temporal-Constrained Causal Discovery):** Kết hợp **Bất đối xứng Thời gian (`Z → T → Y`)**, **Tìm kiếm Tham lam tối ưu BIC (`GES` / Nguyên lý Occam)** và **Kiểm định Độc lập có Điều kiện (`PC Fisher-z`, $p < 0.05$)** để tự động tinh gọn cấu trúc đồ thị từ dữ liệu (giữ `34 / 103` cạnh thực chất trên Dunnhumby, chỉ rõ 3 `True Confounders` là `pre_monetary`, `pre_avg_basket`, `has_demographics`), đồng thời tránh bẫy đảo ngược mũi tên của **LiNGAM** trên biến can thiệp nhị phân `treated`.
    - Áp dụng trọn vẹn **3 món quà của Suy luận Nhân quả & Khung Kết quả Tiềm năng (Potential Outcomes)**: (1) Toán tử `do(T)` & `DoWhy` Back-door DAG; (2) Khử yếu tố gây nhiễu đa chiều (`IPW`, `Double Machine Learning` kèm kiểm tra *Overlap/Positivity* và *Covariate Balance SMD < 0.10*); (3) Ước lượng đầy đủ **3 loại hiệu ứng nhân quả** gồm **ATE** toàn tệp (`+$7,51/hộ`), **ATT** hậu kiểm nhóm đã gửi mã `T=1` (`+$4,90/hộ` — dưới ngưỡng hòa vốn `\$16,67`), **ATC** cơ hội ở nhóm bị bỏ quên `T=0` (`+$11,47/hộ` — cao gấp **2,34 lần ATT**, nắm giữ **69,9%** khách *Persuadables*), và **CATE $\tau(x) \approx \text{ITE}$** (`LinearDML`, `CausalForestDML` từ `EconML`) đối chiếu trực tiếp 2 kịch bản giả định cá nhân ($\hat{Y}_i(1)$ vs. $\hat{Y}_i(0)$) để phân loại 4 nhóm hành vi (*Persuadables, Sure Things, Lost Causes, Sleeping Dogs*).
-   - **Hệ thống kiểm chứng 4 tầng chống đánh giá vòng vo:**
-     1. Chứng minh khôi phục đáp án thật (*Ground-Truth ATE & Qini*) trên **Hillstrom RCT** sau khi cố ý tiêm thiên lệch chọn mẫu.
-     2. Kiểm tra điều kiện toán học *Overlap* & *Covariate Balance* (`SMD < 0.10`).
-     3. Chạy 3 kiểm định phản chứng **DoWhy** (*Placebo Treatment*, *Random Common Cause*, *Data Subset*) với ngưỡng chặt (`p_value > 0.05` + biên độ + cấm đảo dấu).
-     4. Đánh giá hiệu quả trên dữ liệu quan sát Dunnhumby bằng **Out-of-Fold Cross-Fitted Doubly Robust Off-Policy Evaluation (DR-OPE)**.
-4. **Tầng 4 — Tối ưu Ngân sách What-If & Kiểm toán Đạo đức (`optimizer.py`, `fairness.py`):**
-   - **Liên kết Filter-Coupled & Mô phỏng 2 Kịch bản Cá nhân (`Potential Outcomes Inspector`):** Chọn Cụm Cửa hàng / Ngành hàng đang báo động từ Tab 1 → lọc đúng tập hộ gia đình tương ứng sang Tab 3 để tính ngân sách giải cứu tối ưu: $\max \sum_i (\hat{\tau}(x_i)\cdot m - c)\cdot a_i$ thỏa $\sum_i c\cdot a_i \le B$ (tự động dừng khi lợi nhuận biên âm — không lãng phí ngân sách), đồng thời cho phép bấm chọn từng khách hàng cụ thể ở 4 nhóm để kiểm chứng trực tiếp **Kịch bản 1 (Nếu gửi mã $\hat{Y}_i(1)$)** đối đầu **Kịch bản 2 (Giả định không gửi $\hat{Y}_i(0)$)**.
-   - **Kiểm toán Công bằng (`Fairness Audit`):** Đánh giá *Disparate Impact Ratio* ($\ge 0.80$, quy tắc 4/5) trên phân tập có nhân khẩu học đầy đủ (~801 hộ), gắn nhãn `INSUFFICIENT_DATA` cho nhóm nhỏ (< 5 hộ) và công khai tỷ lệ thiếu dữ liệu (~68%).
+   - **Hệ thống kiểm chứng đa tầng chống đánh giá vòng vo:**
+     1. Chứng minh khôi phục đáp án thật (*Ground-Truth ATE khử `96,2%` sai lệch & Lãi ròng thực tế không vòng vo `+$1.408,81` / ROI `220,4%` ở ngân sách 20%*) trên tập Holdout độc lập (`n = 21.307`) của **Hillstrom RCT**.
+     2. Kiểm tra điều kiện toán học *Overlap* (`1.649 / 2.500` hộ) & *Covariate Balance* (`Max SMD: 1,50 → 0,10`).
+     3. Chạy **5/5 kiểm định phản chứng kép** (*Placebo Treatment*, *Random Common Cause*, *80% Data Subset* trên cả `DoWhy Back-door OLS` lẫn `Orthogonal LinearDML`, toàn bộ `PASSED` với `p > 0,45`) kèm đường cong độ nhạy biến ẩn **Cinelli-Hazlett Partial-$R^2$ OVB**.
+     4. Đánh giá bằng **Out-of-Fold Doubly Robust Off-Policy Evaluation (DR-OPE)** và mô hình kinh tế lượng **Two-Way Fixed Effects (`Store FE + Week FE`)** bóc tách hiện tượng tự ăn thịt kệ hàng (*Promo Cannibalization*: Bánh mì `82,1%`, Phô mai `81,9%`) so với lan tỏa tích cực (*Halo*: Sữa tươi `+$13,13`).
+4. **Tầng 4 — Tối ưu Ngân sách (Mean & LCB), Cân bằng Công bằng 4/5 & Bản tin A4 (`optimizer.py`, `fairness.py`, `brief_exporter.py`):**
+   - **Liên kết Filter-Coupled, Khẩu vị LCB & Mô phỏng 2 Kịch bản Cá nhân (`Potential Outcomes Inspector`):** Chọn Cụm Cửa hàng / Ngành hàng đang báo động từ Tab 1 → lọc đúng tập hộ gia đình tương ứng sang Tab 3 để tính ngân sách giải cứu tối ưu (hỗ trợ cả kỳ vọng `Mean CATE` lẫn cận dưới bảo thủ `Lower-Confidence-Bound LCB` đẩy ROI lên `76,9%`), đồng thời đối chiếu trực tiếp **Kịch bản 1 (Nếu gửi mã $\hat{Y}_i(1)$)** và **Kịch bản 2 (Giả định không gửi $\hat{Y}_i(0)$)**.
+   - **Kiểm toán & Điều phối Công bằng (`4/5 Fairness Quota Rebalancer`):** Đánh giá *Disparate Impact Ratio* ($\ge 0,80$, quy tắc 4/5) trên phân tập có nhân khẩu học đầy đủ (~801 hộ) và tích hợp bộ tối ưu thế hai tầng $(\Phi, \Psi)$ tự động chuyển trạng thái từ `WARN` sang `PASS` trên mọi nhóm Tuổi & Thu nhập với chi phí đánh đổi (*Price of Fairness*) chỉ `\$14,12` (`1,02%` lợi nhuận tối đa).
+   - **Xuất Bản tin Hành động Sáng Thứ 2 (`brief_exporter.py`):** Kết xuất tức thì 1 trang HTML/PDF khổ A4 (0% LLM ảo giác, chống XSS qua `html.escape`) tóm lược đúng 3 hành động tuần mới từ kết quả thực trên RAM.
 
 ---
 
@@ -82,13 +85,13 @@ Hệ thống được thiết kế theo mô hình **Decoupled Offline Analytics 
 
 ### 4.1. Tổng hợp Công nghệ theo từng tầng
 
-| Tầng hệ thống | Hiện dùng trong MVP Bán kết (đã triển khai) | Định hướng mở rộng cho Production SME (Mốc 2 / Thực tế) |
+| Tầng hệ thống | Đã triển khai & Kiểm chứng trong Hệ thống Hiện tại | Định hướng mở rộng Thương mại hóa SaaS / Enterprise |
 |---|---|---|
-| **Frontend (Giao diện người dùng)** | **Streamlit `1.68.0`** + **Plotly `7.2.0`** (Web app 4 tab tương tác, đồ thị động, đồng bộ `st.session_state` giữa Tab 1 → Tab 3, triển khai 1-click lên Streamlit Community Cloud hoặc chạy local offline). | Có thể giữ Streamlit cho bản SME gọn nhẹ, hoặc nâng cấp sang **Next.js + Tailwind CSS + Plotly/ECharts** nếu thương mại hóa dạng SaaS đa khách hàng. |
-| **Backend & API / Pipeline Orchestration** | **Python `3.12`** dạng gói module sạch (`src/causalshield/`) + CLI điều phối 1 lệnh (`scripts/run_pipeline.py`, `scripts/fetch_datasets.py`) + **Streamlit Server** thực thi tính toán What-If & Fairness thời gian thực trên bộ nhớ cache. | Tách dịch vụ **FastAPI** (REST API & Webhook nhận dữ liệu từ KiotViet/Sapo/Haravan/Zalo OA) + lịch chạy batch hằng tuần (**APScheduler / Airflow / Cron**) đóng gói trong **1 Docker container** (chạy tốt trên RAM 8–16 GB, không cần GPU). |
-| **Database & Storage (Lưu trữ & OLAP)** | **Embedded Analytical Lakehouse:**<br>• **DuckDB `2.0.1`:** Cơ sở dữ liệu phân tích cột (OLAP) nhúng trực tiếp trong tiến trình Python, xử lý SQL out-of-core trên ~39,4 triệu dòng CSV mà không cần cài server DB riêng.<br>• **Apache Parquet (`PyArrow 26.0.1`, nén Snappy):** Lưu dữ liệu đã xử lý (`data/processed/`) và tầng **UI Cache tĩnh (`artifacts/ui_cache/`, giới hạn cứng `< 50 MB`)**.<br>• **JSON (`manifest.json`):** Lưu metadata, bộ chỉ số đánh giá và kiểm soát phiên bản cache. | **DuckDB + Object Storage (S3 / MinIO)** cho lưu trữ Parquet theo từng doanh nghiệp (multi-tenant), kết hợp **PostgreSQL** lưu cấu hình tài khoản/chiến dịch và nhật ký cảnh báo; mã hóa SĐT bằng **SHA-256** ngay cổng vào. |
-| **Data Science & Causal ML Engine** | • **Dự báo & Giải thích:** `LightGBM 4.7.0`, `SHAP 0.54.1`, Split Conformal Prediction (`NumPy 2.4.6`, `SciPy 1.15.3`).<br>• **Suy luận Nhân quả & Uplift:** `DoWhy 0.14` (DAG, Back-door, 3 Refuters), `EconML 0.17.1` (`LinearDML`, `CausalForestDML`), `scikit-learn 1.9.1` (cross-fitted Propensity & Ridge).<br>• **Xử lý bảng:** `Pandas 3.1.2`. | Bổ sung phân tích **Promo Cannibalization** (tự ăn thịt sản phẩm cùng nhóm hàng), **Ablation Study** (X-Learner/DR-Learner), **Sensitivity Analysis** biến ẩn và **Fairness-Constrained Optimizer** (tối ưu ngân sách có ràng buộc công bằng trực tiếp). |
-| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **46/46 bài kiểm thử tự động pass** bao phủ toàn bộ 4 tầng (chống rò rỉ thời gian, Causal Discovery PC+GES, phân rã `ATE/ATT/ATC` & `treated_spend_pred`, cực trị positivity, zero-budget, nhóm thưa fairness, Clean Light UI và smoke test 5 tab USD/VNĐ). | Bổ sung GitHub Actions CI chạy `pytest` tự động trên mỗi lần push/PR và kiểm tra hồi quy chỉ số trên dữ liệu thật. |
+| **Frontend (Giao diện người dùng)** | **Streamlit `1.68.0`** + **Plotly `7.2.0`** (Web app **5 tab** Clean Light Editorial, đồng bộ `st.session_state` giữa Tab 1 → Tab 5, kết xuất **Bản tin Hành động Sáng Thứ 2 khổ A4**, triển khai 24/7 trên Streamlit Community Cloud). | Giữ Streamlit cho bản SME gọn nhẹ, hoặc bổ sung cổng **Next.js + Tailwind CSS** cho chuỗi bán lẻ đa chi nhánh phân quyền theo vai trò. |
+| **Backend & API / Pipeline Orchestration** | **Python `3.12`** dạng gói module chuẩn (`src/causalshield/` gồm 14 module) + CLI điều phối 1 lệnh (`scripts/run_pipeline.py`, `scripts/fetch_datasets.py`) + bộ nhận diện cột tự động tiếng Việt KiotViet/Sapo & tiếng Anh `UCI Online Retail`. | Tách dịch vụ **FastAPI** (REST API & Webhook nối trực tiếp KiotViet/Sapo/Haravan/Zalo OA) + lịch chạy batch hằng tuần (**APScheduler / Cron**) trong **1 Docker container** (RAM 8–16 GB, không cần GPU). |
+| **Database & Storage (Lưu trữ & OLAP)** | **Embedded Analytical Lakehouse:**<br>• **DuckDB `2.0.1`:** OLAP nhúng xử lý SQL out-of-core trên **39.609.514 dòng CSV** không tràn RAM.<br>• **Apache Parquet (`PyArrow`, nén Snappy):** Đóng gói **UI Cache tĩnh chỉ `0,37 MB`** (`artifacts/ui_cache/`).<br>• **SHA-256 Anonymization:** Băm một chiều mã/SĐT khách hàng ngay cổng nạp CSV. | **DuckDB + Object Storage (S3 / MinIO)** phân tách dữ liệu multi-tenant theo doanh nghiệp, kết hợp **PostgreSQL** lưu nhật ký chiến dịch và lịch sử cảnh báo. |
+| **Data Science & Causal ML Engine** | • **Dự báo & Giải thích:** `LightGBM`, `TreeSHAP`, Locally-Adaptive Split Conformal.<br>• **Khám phá & Suy luận Nhân quả:** `Temporal PC + GES BIC`, `DoWhy` + `EconML` (`LinearDML`, `CausalForestDML`), **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**.<br>• **Tối ưu & Công bằng:** `Mean / LCB Policy` + `4/5 Fairness Quota Rebalancer`. | Bổ sung biến công cụ (**Instrumental Variables**) cho các đợt xả hàng tồn kho động và mô hình hóa khuyến mãi đa mức mệnh giá (**Multi-Valued Continuous Treatment**). |
+| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **55/55 bài kiểm thử tự động PASS** bao phủ toàn bộ 4 tầng, Causal Discovery, 5/5 Refutations, Two-Way FE Cannibalization, 4/5 Fairness Rebalancer, chống XSS Bản tin A4 và smoke test 5 tab USD/VNĐ. | Bổ sung GitHub Actions CI/CD chạy tự động bộ 55 bài kiểm thử trên mỗi Pull Request. |
 
 ### 4.2. Vì sao chọn **DuckDB + Parquet** thay vì MySQL / PostgreSQL truyền thống?
 - MySQL/PostgreSQL là cơ sở dữ liệu giao dịch theo hàng (**OLTP**): nạp và `JOIN`/`GROUP BY` 36,8 triệu dòng `causal_data.csv` với 2,59 triệu giao dịch rất chậm, nặng ổ cứng và đòi hỏi cài đặt dịch vụ DB riêng.
@@ -100,55 +103,44 @@ Hệ thống được thiết kế theo mô hình **Decoupled Offline Analytics 
 
 ```text
 causalshield/
-├── README.md                          # Tổng quan dự án và hướng dẫn cài đặt, chạy nhanh
+├── README.md                          # Tổng quan dự án, ảnh minh họa trực quan, bảng thực nghiệm & hướng dẫn chạy nhanh
 ├── pyproject.toml                     # Khai báo package causalshield (src layout) và cấu hình pytest
-├── requirements.txt                   # Danh sách thư viện Python 3.12 (tương thích Streamlit Cloud)
-├── .gitignore                         # Loại trừ .venv/, dữ liệu thô ~2GB và cache tạm khỏi Git
+├── requirements.txt                   # Danh sách thư viện Python 3.12 (tương thích Streamlit Community Cloud)
+├── .gitignore                         # Loại trừ .venv/, dữ liệu thô ~2GB và file tạm khỏi Git
 │
-├── src/causalshield/                  # [BACKEND & DATA SCIENCE CORE]
+├── app/                               # [FRONTEND DASHBOARD — 5 TAB]
+│   └── streamlit_app.py               # Giao diện Clean Light Editorial 5 Tab đọc UI cache 0,37 MB tức thì
+│
+├── src/causalshield/                  # [BACKEND & DATA SCIENCE CORE — 14 MODULES]
 │   ├── __init__.py                    # Khởi tạo package & phiên bản
 │   ├── config.py                      # ProjectConfig: đường dẫn, chiến dịch mục tiêu, alpha, biên lãi/chi phí
 │   ├── data_check.py                  # Kiểm tra schema 8 CSV Dunnhumby (all_varchar=true) & tải Hillstrom RCT
-│   ├── etl.py                         # [Tầng 1] DuckDB out-of-core ETL -> weekly_panel & household_panel Parquet
-│   ├── forecasting.py                 # [Tầng 2] LightGBM chuẩn hóa + Split Conformal Early-Warning + SHAP
+│   ├── etl.py                         # [Tầng 1] DuckDB out-of-core ETL (39,61M bản ghi) -> Parquet chống rò rỉ
+│   ├── forecasting.py                 # [Tầng 2] LightGBM chuẩn hóa + Locally-Adaptive Split Conformal + TreeSHAP
 │   ├── causal_discovery.py            # [Tầng 3.0] Khám phá nhân quả có ràng buộc thời gian (Time Asymmetry + PC + GES BIC)
-│   ├── causal_core.py                 # [Tầng 3A] DoWhy DAG, Overlap/SMD, EconML DML/CausalForest, Refutation, OOF DR-OPE
-│   ├── hillstrom_bench.py             # [Tầng 3B] Thực nghiệm khôi phục thiên lệch trên Hillstrom RCT (64K dòng)
-│   ├── optimizer.py                   # [Tầng 4A] Bộ tối ưu ngân sách What-If (Filter-Coupled: Causal vs RFM/ML/Random)
-│   ├── fairness.py                    # [Tầng 4B] Kiểm toán công bằng Disparate Impact (>= 0.80) trên nhóm có nhân khẩu học
-│   ├── sme_adapter.py                 # Bộ chuyển đổi CSV POS/CRM (KiotViet/Sapo VNĐ), tách đối chứng tự nhiên & ẩn danh SHA-256
-│   ├── ui_theme.py                    # Hệ thống thiết kế Clean Light Editorial (CSS, Montserrat/Be Vietnam Pro, Plotly theme)
-│   └── cache_builder.py               # Điều phối pipeline end-to-end & đóng gói UI cache Parquet/JSON (< 50 MB)
+│   ├── causal_core.py                 # [Tầng 3A] DoWhy/EconML DML, ATE/ATT/ATC, 5/5 Refutations, Cinelli-Hazlett OVB
+│   ├── hillstrom_bench.py             # [Tầng 3B] Khôi phục thiên lệch & Lãi thực không vòng vo trên Hillstrom RCT (64K)
+│   ├── cannibalization.py             # [Tầng 3C] Kinh tế lượng Two-Way Fixed Effects (Store + Week FE) đo tự ăn thịt kệ
+│   ├── optimizer.py                   # [Tầng 4A] Tối ưu ngân sách Filter-Coupled (Mean & LCB) + 4/5 Fairness Rebalancer
+│   ├── fairness.py                    # [Tầng 4B] Kiểm toán công bằng Disparate Impact (>= 0.80) trên phân nhóm nhân khẩu
+│   ├── brief_exporter.py              # [Tầng 4C] Kết xuất Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML/PDF, chống XSS)
+│   ├── sme_adapter.py                 # Bộ chuyển đổi CSV POS (KiotViet/Sapo & UCI Online Retail) + ẩn danh SHA-256
+│   ├── ui_theme.py                    # Hệ thống thiết kế Clean Light Editorial & Plotly theme đồng nhất
+│   └── cache_builder.py               # Điều phối pipeline end-to-end & đóng gói UI cache Parquet/JSON (0,37 MB)
 │
-├── scripts/                           # [CLI VẬN HÀNH OFFLINE]
-│   ├── fetch_datasets.py              # Tự động tải Hillstrom RCT & xác minh 8 file CSV Dunnhumby
-│   └── run_pipeline.py                # Chạy trọn bộ Tầng 1 -> 4 chỉ bằng 1 lệnh và xuất artifacts/ui_cache/
-│
-├── app/                               # [FRONTEND DASHBOARD]
-│   └── streamlit_app.py               # Giao diện tương tác 4 tab đọc cache tức thì (0 live training)
-│
-├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 22/22 PASS]
-│   ├── conftest.py                    # Dữ liệu fixture thu nhỏ đúng schema Dunnhumby 8 bảng & Hillstrom
-│   ├── test_etl.py                    # Kiểm thử schema, all_varchar, chống rò rỉ ngày/tuần ra mắt chiến dịch
-│   ├── test_forecasting.py            # Kiểm thử Conformal coverage, phát hiện sụt giảm 0-sales, SHAP chuẩn hóa
-│   ├── test_causal_core.py            # Kiểm thử khử nhiễu, biến hạng mục Unknown, OOF DR-OPE, Refutation, Positivity
-│   ├── test_hillstrom_bench.py        # Kiểm thử khôi phục ATE trên RCT bị làm nhiễu & tương thích thư viện
-│   ├── test_optimizer_fairness.py     # Kiểm thử Filter-Coupling, dừng ở lãi âm/ngân sách 0, nhóm thưa INSUFFICIENT_DATA
-│   ├── test_pipeline.py               # Kiểm thử tích hợp toàn tuyến từ CSV -> UI cache < 50 MB
-│   └── test_app_smoke.py              # Smoke test AppTest cho 4 tab, fallback thiếu cache & nút nối Tab 1 -> Tab 3
-│
-├── docs/                              # [TÀI LIỆU DỰ THI & PHẢN BIỆN]
-│   ├── project_overview.md            # Tài liệu mô tả tổng thể bài thi & kiến trúc công nghệ (tài liệu này)
-│   ├── defense_guide.md               # Cẩm nang thuyết trình & 10 câu hỏi phản biện BGK
-│   ├── specs/                         # Bản thiết kế kỹ thuật gốc đã qua Builder Check
-│   └── plans/                         # Kế hoạch triển khai MVP từng bước theo chuẩn TDD
-│
-├── data/                              # (Gitignored — lưu cục bộ)
-│   ├── raw/dunnhumby/                 # Chứa 8 file CSV gốc của Dunnhumby (~2 GB)
-│   ├── raw/hillstrom.csv              # File CSV Hillstrom RCT (tự tải bởi fetch_datasets.py)
-│   └── processed/                     # Bảng Parquet chuẩn hóa đầu ra của Tầng 1
-│
-└── artifacts/ui_cache/                # Cache gọn < 50 MB (Parquet + JSON + manifest.json) phục vụ Dashboard
+├── artifacts/ui_cache/                # [PRECOMPUTED UI CACHE — 0,37 MB] Chạy Dashboard ngay không cần tải 2GB CSV thô
+├── data/sample_real_uci_sme/          # [DỮ LIỆU HÓA ĐƠN SME THẬT] Cặp CSV trích xuất từ UCI Online Retail (CC BY 4.0)
+├── scripts/                           # [CLI VẬN HÀNH OFFLINE] fetch_datasets.py & run_pipeline.py
+├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 55/55 PASS] 11 module pytest bao phủ toàn diện hệ thống
+└── docs/                              # [TÀI LIỆU KỸ THUẬT, SLIDE THUYẾT TRÌNH & ẢNH MINH HỌA]
+    ├── assets/                        # Bộ 8 ảnh minh họa HD phục vụ README.md
+    ├── CausalShield-C36-BanKet.pptx   # Bộ Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
+    ├── CausalShield-C36-BanKet-Slides.pdf   # Bản xuất PDF Full-HD của bộ Slide
+    ├── CausalShield-C36-BanKet-Slides.html  # Bản Slide HTML5 tương tác trực tiếp trên trình duyệt
+    ├── CausalShield-MoTaDeTai-v2-CausalDiscovery.docx # Hồ sơ thuyết minh chi tiết đề tài (Word)
+    ├── project_overview.md            # Tài liệu mô tả tổng thể kiến trúc & phương pháp luận
+    ├── defense_guide.md               # Cẩm nang 12 câu hỏi chuyên sâu & giải trình khoa học
+    └── ban_ket_c36_playbook.md        # Kịch bản trình bày 5 phút & Hỏi đáp kỹ thuật Đội C36
 ```
 
 ---
@@ -160,7 +152,6 @@ causalshield/
 2. **Chuỗi SME 5–50 chi nhánh (Weekly Batch API):** Nối API/Webhook 1 lần với POS & Zalo OA → tối Chủ nhật hệ thống chạy tự động, sáng Thứ 2 gửi cảnh báo Conformal cho quản lý, trưa Thứ 2 Marketing kéo ngân sách trên Tab 3 xuất danh sách giải cứu.
 3. **Doanh nghiệp vừa nhạy cảm dữ liệu (On-Premise Docker):** Chạy 1 Docker container nội bộ trên máy chủ 8–16 GB RAM (không cần GPU), dữ liệu không rời khỏi doanh nghiệp.
 
-### Lộ trình hoàn thiện cho cuộc thi
-- **Mốc 0 (22/12/2026 — Đã xong):** Chốt tên đề tài, thiết kế kỹ thuật, hồ sơ đăng ký và đẩy mã nguồn MVP lên GitHub.
-- **Mốc 1 (22–25/12/2026 — Đã hoàn thành code & 22/22 test, sẵn sàng chạy dữ liệu thật):** Tải 8 file Dunnhumby vào `data/raw/dunnhumby/`, chạy `run_pipeline.py`, kiểm tra kết quả số liệu thực tế trên 4 tab Dashboard cho vòng Bán kết (25–31/12).
-- **Mốc 2 (26/12/2026–07/01/2027 — Nâng cấp cho Chung kết 08/01/2027):** Bổ sung tính năng *SME CSV Upload & Column Mapper* demo trực tiếp trên sân khấu, mở rộng *Ablation Study*, phân tích *Promo Cannibalization* từ `causal_data`, *Fairness-Constrained Optimizer*, *Datasheet/Model Card* hoàn chỉnh và luyện phản biện BGK.
+### Trạng thái hoàn thiện & Lộ trình mở rộng
+- **Đã hoàn thành & Kiểm chứng 100% (55/55 Test PASS):** Toàn bộ kiến trúc 4 tầng trên **39.609.514 bản ghi Dunnhumby**, **64.000 khách Hillstrom RCT** (lãi thực Holdout không vòng vo), cặp hóa đơn thật **UCI Online Retail (`DOI: 10.24432/C5BW33`)**, **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**, **4/5 Fairness Quota Rebalancer (`WARN → PASS`)**, **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)** và ứng dụng Web 5 Tab chạy 24/7 tại `https://causalshield.streamlit.app`.
+- **Định hướng mở rộng sau cuộc thi:** Đóng gói Connector API / Webhook tự động đồng bộ hằng đêm với KiotViet, Sapo, Haravan & Zalo ZNS; mở rộng mô hình biến công cụ (*Instrumental Variables*) cho các đợt thanh lý hàng tồn kho động và tối ưu khuyến mãi đa bậc mệnh giá.
