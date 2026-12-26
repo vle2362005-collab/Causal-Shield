@@ -1,7 +1,6 @@
-# CẨM NANG THỰC CHIẾN BÁN KẾT ONLINE — ĐỘI C36: CAUSALSHIELD
+# ĐỘI C36: CAUSALSHIELD
 
 - **Đội thi:** C36 — Bảng C (Khoa học Dữ liệu), HUTECH IT Got Talent
-- **Hình thức:** Chấm Online, 1 người trình bày xuyên suốt (giới hạn cứng **300 giây**)
 - **Bộ Slide đồng bộ 3 định dạng (9 slide chính + 2 slide Phụ lục Q&A = 11 slide):**
   - Bản Web tương tác: `docs/CausalShield-C36-BanKet-Slides.html`
   - Bản PDF Full-HD: `docs/CausalShield-C36-BanKet-Slides.pdf`
