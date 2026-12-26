@@ -446,6 +446,9 @@ def compute_unobserved_sensitivity_curve(
 def compute_effects_summary(
     hh_cate: pd.DataFrame,
     breakeven_lift: float = 16.67,
+    ate_ci: tuple[float, float] | None = None,
+    att_ci: tuple[float, float] | None = None,
+    atc_ci: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
     """Decompose overlap CATE into ATE (all), ATT (treated T=1), and ATC (control T=0) with missed Persuadables."""
     if hh_cate is None or hh_cate.empty:
@@ -495,6 +498,13 @@ def compute_effects_summary(
     ate, ate_lo, ate_hi = _mean_ci(cate_ov)
     att, att_lo, att_hi = _mean_ci(cate_ov[t_ov == 1])
     atc, atc_lo, atc_hi = _mean_ci(cate_ov[t_ov == 0])
+
+    if ate_ci is not None and len(ate_ci) == 2 and np.all(np.isfinite(ate_ci)):
+        ate_lo, ate_hi = round(float(ate_ci[0]), 4), round(float(ate_ci[1]), 4)
+    if att_ci is not None and len(att_ci) == 2 and np.all(np.isfinite(att_ci)):
+        att_lo, att_hi = round(float(att_ci[0]), 4), round(float(att_ci[1]), 4)
+    if atc_ci is not None and len(atc_ci) == 2 and np.all(np.isfinite(atc_ci)):
+        atc_lo, atc_hi = round(float(atc_ci[0]), 4), round(float(atc_ci[1]), 4)
 
     n_overlap = int(len(ov))
     n_treated_overlap = int(np.sum(t_ov == 1))
@@ -675,12 +685,20 @@ def run_causal_analysis(
             cf_ate = float(cf_dml.ate(X_ov))
             cf_ci = cf_dml.ate_interval(X_ov, alpha=0.05)
             cf_lo, cf_hi = float(cf_ci[0]), float(cf_ci[1])
+            att_int = cf_dml.ate_interval(X_ov[T_ov == 1], alpha=0.05) if np.any(T_ov == 1) else (cf_lo, cf_hi)
+            atc_int = cf_dml.ate_interval(X_ov[T_ov == 0], alpha=0.05) if np.any(T_ov == 0) else (cf_lo, cf_hi)
+            att_ci_pair = (float(att_int[0]), float(att_int[1]))
+            atc_ci_pair = (float(atc_int[0]), float(atc_int[1]))
             cate_all = np.asarray(cf_dml.effect(X_all)).reshape(-1)
             cate_lo_all, cate_hi_all = cf_dml.effect_interval(X_all, alpha=0.10)
             cate_lo_all = np.asarray(cate_lo_all).reshape(-1)
             cate_hi_all = np.asarray(cate_hi_all).reshape(-1)
     else:
         cf_ate, cf_lo, cf_hi = lin_ate, lin_lo, lin_hi
+        att_int = lin_dml.ate_interval(X_ov[T_ov == 1], alpha=0.05) if np.any(T_ov == 1) else (lin_lo, lin_hi)
+        atc_int = lin_dml.ate_interval(X_ov[T_ov == 0], alpha=0.05) if np.any(T_ov == 0) else (lin_lo, lin_hi)
+        att_ci_pair = (float(att_int[0]), float(att_int[1]))
+        atc_ci_pair = (float(atc_int[0]), float(atc_int[1]))
         cate_all, cate_lo_all, cate_hi_all = lin_cate_all, lin_lo_all, lin_hi_all
 
     # Bound extrapolated CATE values on out-of-overlap rows cleanly
@@ -839,7 +857,13 @@ def run_causal_analysis(
         float(np.std(Y_all)),
         breakeven_lift=breakeven_lift,
     )
-    effects_summary = compute_effects_summary(hh_cate, breakeven_lift=breakeven_lift)
+    effects_summary = compute_effects_summary(
+        hh_cate,
+        breakeven_lift=breakeven_lift,
+        ate_ci=(cf_lo, cf_hi),
+        att_ci=att_ci_pair,
+        atc_ci=atc_ci_pair,
+    )
 
     diagnostics = {
         "n_total": int(len(df)),

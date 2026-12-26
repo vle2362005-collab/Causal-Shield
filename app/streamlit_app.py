@@ -1170,7 +1170,7 @@ def main() -> None:
                 "label": "Độ ổn định ATE (Khám phá vs. Đầy đủ)",
                 "value": f"{_fmt_money(float(sens_chk.get('ate_discovered', 0.0)), currency, signed=True)} vs {_fmt_money(float(sens_chk.get('ate_full_backdoor', 0.0)), currency, signed=True)}",
                 "sub": (
-                    f"Nhất quán trên {sens_chk.get('discovered_feature_count', 0)}/{sens_chk.get('full_feature_count', 0)} biến điều chỉnh"
+                    f"Cùng nằm trong 95% CI ({sens_chk.get('discovered_feature_count', 0)}/{sens_chk.get('full_feature_count', 0)} biến · cần lọc CATE từng nhóm)"
                     if sens_chk.get("consistent", True)
                     else "Có chênh lệch khi lược bớt biến — nên giữ tập đầy đủ"
                 ),

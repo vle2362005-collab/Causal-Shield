@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T20:29:27.430738+00:00",
+  "generated_at": "2026-12-26T21:23:09.941524+00:00",
   "parquet_keys": [
     "forecast_preds",
     "shap_drivers",
@@ -27,7 +27,7 @@
     "cannibalization_summary",
     "default_fairness_summary"
   ],
-  "total_size_mb": 0.3705,
+  "total_size_mb": 0.3706,
   "dataset_stats": {
     "total_raw_records": 39609514,
     "n_households": 2500,

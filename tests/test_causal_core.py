@@ -128,3 +128,17 @@ def test_causal_core_outputs_unobserved_confounder_sensitivity_curve_and_dml_ref
     dml_refs = res["refutations"][res["refutations"]["refuted_estimator"] == "LinearDML"]
     assert bool(dml_refs["passed"].all()) is True
 
+
+def test_effects_summary_ate_ci_matches_causal_forest_estimator_ci(synthetic_confounded_hh_panel):
+    """Ensure Tab 2 ATE card 95% CI matches CausalForestDML's true inference CI rather than naive std(cate)/sqrt(n)."""
+    res = run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    ate_tbl = res["ate_comparison"].set_index("method")
+    cf_row = ate_tbl.loc["CausalForestDML"]
+    eff = res["effects_summary"]
+
+    assert abs(float(eff["ate_ci_lower"]) - float(cf_row["ci_lower"])) < 1e-3
+    assert abs(float(eff["ate_ci_upper"]) - float(cf_row["ci_upper"])) < 1e-3
+    assert (float(eff["att_ci_upper"]) - float(eff["att_ci_lower"])) > 5.0
+    assert (float(eff["atc_ci_upper"]) - float(eff["atc_ci_lower"])) > 5.0
+
+

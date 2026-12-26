@@ -318,9 +318,9 @@
   "method_summary": "Temporal Tier Asymmetry (Z → T → Y) + PC Fisher-z Conditional Independence + Forward-Backward BIC Greedy Search",
   "lingam_rejection_reason": "Không sử dụng LiNGAM tuyến tính thuần túy vì biến can thiệp `treated` là biến nhị phân (0/1) và doanh số bán lẻ lệch phải mạnh có nhiều điểm 0 — vi phạm giả định nhiễu cộng liên tục tuyến tính của LiNGAM (dễ sinh mũi tên ngược chiều vô lý `outcome_sales → treated`). Thay vào đó, CausalShield kết hợp Khóa 3 tầng Bất đối xứng Thời gian (Time Asymmetry) + Kiểm định Độc lập có Điều kiện (PC) + Tìm kiếm Tham lam tối ưu BIC (GES).",
   "sensitivity_check": {
-    "ate_discovered": -4.679,
+    "ate_discovered": -4.6784,
     "ate_full_backdoor": 7.512,
-    "abs_diff": 12.191,
+    "abs_diff": 12.1904,
     "discovered_feature_count": 8,
     "full_feature_count": 18,
     "consistent": true
