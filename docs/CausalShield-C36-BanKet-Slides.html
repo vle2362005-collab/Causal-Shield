@@ -748,7 +748,7 @@
         }
         .algo-head-row {
             display: grid;
-            grid-template-columns: 300px 675px 245px 1fr;
+            grid-template-columns: 235px 920px 215px 1fr;
             gap: 20px;
             padding: 12px 24px;
             background: var(--ink);
@@ -757,20 +757,20 @@
             font-family: var(--font-mono);
             font-size: 13.5px;
             font-weight: 700;
-            letter-spacing: 0.07em;
+            letter-spacing: 0.06em;
         }
         .algo-rows {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 13px;
         }
         .algo-row-card {
             display: grid;
-            grid-template-columns: 300px 675px 245px 1fr;
+            grid-template-columns: 235px 920px 215px 1fr;
             gap: 20px;
             align-items: center;
-            height: 120px;
-            padding: 16px 24px;
+            height: 122px;
+            padding: 13px 24px;
             border-left: 6px solid var(--teal);
         }
         .algo-row-card.r-red { border-left-color: var(--crimson); }
@@ -779,39 +779,44 @@
         .algo-row-card.r-amber { border-left-color: var(--amber); }
         .algo-prob-kicker {
             font-family: var(--font-mono);
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 700;
             color: var(--ink-muted);
             letter-spacing: 0.06em;
         }
         .algo-prob-title {
-            font-size: 20px;
+            font-size: 19.5px;
             font-weight: 800;
             color: var(--ink);
             margin-top: 4px;
             line-height: 1.22;
         }
-        .algo-chip-wrap {
+        .algo-gloss-list {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .algo-gloss-item {
+            font-size: 14.5px;
+            line-height: 1.32;
+            color: var(--ink-sec);
+            display: flex;
+            align-items: baseline;
             gap: 8px;
         }
-        .algo-chip {
+        .algo-gloss-tag {
             font-family: var(--font-mono);
-            font-size: 14px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 8px;
-            background: var(--surface-soft);
-            border: 1.5px solid #cbd5e1;
-            color: var(--ink);
-        }
-        .algo-chip.hi {
+            font-size: 13px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
             background: var(--teal-soft);
-            border-color: var(--teal-border);
+            border: 1px solid var(--teal-border);
             color: var(--teal-deep);
+            white-space: nowrap;
+            flex-shrink: 0;
         }
-        .algo-chip.ban {
+        .algo-gloss-tag.ban {
             background: var(--crimson-soft);
             border-color: var(--crimson-border);
             color: var(--crimson);
@@ -824,18 +829,18 @@
         }
         .algo-where-mod {
             font-family: var(--font-mono);
-            font-size: 13px;
+            font-size: 12.5px;
             color: var(--ink-muted);
             margin-top: 4px;
         }
         .algo-out-val {
             font-family: var(--font-mono);
-            font-size: 17px;
+            font-size: 16.5px;
             font-weight: 700;
             color: var(--ink);
         }
         .algo-out-sub {
-            font-size: 14.5px;
+            font-size: 14px;
             color: var(--ink-sec);
             margin-top: 3px;
             line-height: 1.3;
@@ -1763,15 +1768,15 @@
                             <span class="kicker-tag">02 · ĐÓNG GÓP KỸ THUẬT — BẢN ĐỒ THUẬT TOÁN KHOA HỌC DỮ LIỆU</span>
                             <span class="time-badge">ĐỘI C36 · BẢNG C</span>
                         </div>
-                        <h2 class="slide-title">Bản đồ Thuật toán: <em>Nghiên cứu gì</em> &amp; <em>Đặt ở đâu</em> trong Hệ thống</h2>
-                        <p class="slide-subtitle">Mỗi thuật toán giải quyết đúng 1 bài toán thống kê cụ thể — gắn trực tiếp vào từng Tầng xử lý và từng Tab giao diện</p>
+                        <h2 class="slide-title">Bản đồ Thuật toán: <em>Nghiên cứu gì</em>, <em>Giải quyết gì</em> &amp; <em>Đặt ở đâu</em></h2>
+                        <p class="slide-subtitle">15 thuật toán &amp; kỹ thuật thống kê kèm vai trò ngắn gọn — gắn trực tiếp vào từng Tầng xử lý và từng Tab giao diện</p>
                     </header>
 
                     <div class="algo-map-body reveal d2">
                         <div class="algo-head-row">
                             <span>BÀI TOÁN CỐT LÕI</span>
-                            <span>THUẬT TOÁN KHOA HỌC DỮ LIỆU ÁP DỤNG</span>
-                            <span>VỊ TRÍ TRONG HỆ THỐNG</span>
+                            <span>THUẬT TOÁN KHOA HỌC DỮ LIỆU &amp; GIẢI THÍCH NGẮN GỌN</span>
+                            <span>VỊ TRÍ HỆ THỐNG</span>
                             <span>BẢO CHỨNG ĐẦU RA</span>
                         </div>
 
@@ -1781,10 +1786,10 @@
                                     <div class="algo-prob-kicker">01 · CHUỖI THỜI GIAN</div>
                                     <div class="algo-prob-title">Cảnh báo Sụt giảm</div>
                                 </div>
-                                <div class="algo-chip-wrap">
-                                    <span class="algo-chip">Normalized LightGBM</span>
-                                    <span class="algo-chip hi">Locally-Adaptive Split Conformal</span>
-                                    <span class="algo-chip">TreeSHAP</span>
+                                <div class="algo-gloss-list">
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Normalized LightGBM</span><span>Dự báo chuỗi thời gian chuẩn hóa theo quy mô từng ngành.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Locally-Adaptive Conformal</span><span>Tự co giãn ngưỡng an toàn theo độ nhiễu (khóa báo giả ≤ 5%).</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">TreeSHAP</span><span>Định lượng yếu tố (mùa vụ, trưng bày, tờ rơi) kéo tụt doanh số.</span></div>
                                 </div>
                                 <div>
                                     <div class="algo-where-tab">Tầng 2 · Tab 1</div>
@@ -1801,11 +1806,10 @@
                                     <div class="algo-prob-kicker">02 · CAUSAL DISCOVERY</div>
                                     <div class="algo-prob-title">Khám phá Đồ thị DAG</div>
                                 </div>
-                                <div class="algo-chip-wrap">
-                                    <span class="algo-chip hi">Time Asymmetry (Z→T→Y)</span>
-                                    <span class="algo-chip">GES (Occam BIC)</span>
-                                    <span class="algo-chip">PC Fisher-z</span>
-                                    <span class="algo-chip ban">✕ Bác bỏ LiNGAM</span>
+                                <div class="algo-gloss-list">
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Time Asymmetry + GES (BIC)</span><span>Khóa chiều Z→T→Y &amp; tìm đồ thị tối ưu điểm phạt Occam.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">PC Fisher-z</span><span>Kiểm định độc lập có điều kiện để cắt bỏ cạnh tương quan giả.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag ban">✕ Bác bỏ LiNGAM</span><span>Chặn lỗi đảo chiều mũi tên do biến khuyến mãi là nhị phân (0/1).</span></div>
                                 </div>
                                 <div>
                                     <div class="algo-where-tab">Tầng 3.0 · Tab 2</div>
@@ -1822,11 +1826,10 @@
                                     <div class="algo-prob-kicker">03 · CAUSAL EFFECT</div>
                                     <div class="algo-prob-title">Khử nhiễu &amp; Ước lượng</div>
                                 </div>
-                                <div class="algo-chip-wrap">
-                                    <span class="algo-chip">Spline Logit Overlap</span>
-                                    <span class="algo-chip">Hájek IPW</span>
-                                    <span class="algo-chip hi">LinearDML</span>
-                                    <span class="algo-chip hi">CausalForestDML</span>
+                                <div class="algo-gloss-list">
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Spline Logit + Hájek IPW</span><span>Cân bằng xác suất nhận mã &amp; lọc miền chồng lấn (Overlap).</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">LinearDML</span><span>Học máy kép trực giao hóa phần dư nhằm khử thiên lệch VIP.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">CausalForestDML</span><span>Rừng cây nhân quả ước lượng sức bật riêng từng khách (CATE ≈ ITE).</span></div>
                                 </div>
                                 <div>
                                     <div class="algo-where-tab">Tầng 3A · Tab 2–3</div>
@@ -1834,7 +1837,7 @@
                                 </div>
                                 <div>
                                     <div class="algo-out-val" style="color: var(--teal);">SMD 1,50 → 0,10</div>
-                                    <div class="algo-out-sub">Phân rã ATE · ATT · ATC · ITE (CI 90%)</div>
+                                    <div class="algo-out-sub">Phân rã ATE · ATT · ATC · ITE</div>
                                 </div>
                             </div>
 
@@ -1843,10 +1846,10 @@
                                     <div class="algo-prob-kicker">04 · HẬU KIỂM &amp; KỆ HÀNG</div>
                                     <div class="algo-prob-title">Phản chứng &amp; Tự ăn thịt</div>
                                 </div>
-                                <div class="algo-chip-wrap">
-                                    <span class="algo-chip hi">5/5 DoWhy + DML Refuters</span>
-                                    <span class="algo-chip">Cinelli-Hazlett OVB</span>
-                                    <span class="algo-chip hi">Two-Way Fixed Effects (Store+Week)</span>
+                                <div class="algo-gloss-list">
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">5/5 DoWhy + DML Refuters</span><span>Tráo nhãn giả (Placebo) &amp; cắt 80% mẫu thử độ bền nhân quả.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Cinelli-Hazlett OVB</span><span>Đo ngưỡng chịu đựng của mô hình trước biến ẩn ngoại sinh.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Two-Way Fixed Effects</span><span>Khử hiệu ứng Cửa hàng + Tuần để đo tự ăn thịt chéo trên kệ.</span></div>
                                 </div>
                                 <div>
                                     <div class="algo-where-tab">Tầng 3B–C · Tab 2</div>
@@ -1854,7 +1857,7 @@
                                 </div>
                                 <div>
                                     <div class="algo-out-val" style="color: var(--emerald);">RCT Lãi thực +$1.409</div>
-                                    <div class="algo-out-sub">Bóc tách ăn mòn chéo nhãn (TB 35%)</div>
+                                    <div class="algo-out-sub">Bóc tách ăn mòn chéo (TB 35%)</div>
                                 </div>
                             </div>
 
@@ -1863,18 +1866,18 @@
                                     <div class="algo-prob-kicker">05 · QUYẾT ĐỊNH &amp; ĐẠO ĐỨC</div>
                                     <div class="algo-prob-title">Tối ưu, Công bằng &amp; A4</div>
                                 </div>
-                                <div class="algo-chip-wrap">
-                                    <span class="algo-chip hi">LCB Lower-Bound Policy</span>
-                                    <span class="algo-chip hi">Lyapunov 4/5 Rebalancer</span>
-                                    <span class="algo-chip">SHA-256 + A4 Brief Engine</span>
+                                <div class="algo-gloss-list">
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">LCB Lower-Bound Policy</span><span>Trừ biên bất định CI để chỉ phát mã cho khách chắc chắn lãi.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">Lyapunov 4/5 Rebalancer</span><span>Tự điều phối hạn ngạch để mọi nhóm tuổi/thu nhập đạt ≥ 0,80.</span></div>
+                                    <div class="algo-gloss-item"><span class="algo-gloss-tag">SHA-256 + A4 Brief</span><span>Băm ẩn danh SĐT 1 chiều &amp; xuất phiếu 3 việc khổ A4 từ RAM.</span></div>
                                 </div>
                                 <div>
                                     <div class="algo-where-tab">Tầng 4 · Tab 3–5</div>
-                                    <div class="algo-where-mod">optimizer · brief_exporter</div>
+                                    <div class="algo-where-mod">optimizer · brief</div>
                                 </div>
                                 <div>
                                     <div class="algo-out-val" style="color: var(--emerald);">WARN → PASS (1,02%)</div>
-                                    <div class="algo-out-sub">ROI LCB 76,9% · Xuất Bản tin Thứ 2</div>
+                                    <div class="algo-out-sub">ROI LCB 76,9% · Bản tin A4</div>
                                 </div>
                             </div>
                         </div>
@@ -2608,7 +2611,7 @@
         class InlineSlideEditor {
             constructor() {
                 this.isActive = false;
-                this.storageKey = 'causalshield_c36_slides_v4';
+                this.storageKey = 'causalshield_c36_slides_v5';
                 this.editableSelector = 'h1, h2, h3, p, li, td, th, .proof-val, .proof-sub, .ds-title, .ds-desc, .hs-big, .hs-mid, .hs-desc';
                 this.restoreSavedEdits();
                 this.setupSaveShortcut();
