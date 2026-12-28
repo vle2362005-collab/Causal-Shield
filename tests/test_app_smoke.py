@@ -436,6 +436,37 @@ def test_streamlit_pilot_20pct_holdout_button_works_in_tab3_and_tab5(
     assert "80%" in md_t5 and "20%" in md_t5 and "SMD" in md_t5
 
 
+def test_streamlit_renders_tier1_forecast_ablation_multi_campaign_and_hillstrom_ablation(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+
+    assert not at.exception
+    assert len(at.info) == 0
+
+    rendered = "\n".join(
+        [m.value for m in at.markdown]
+        + [c.value for c in at.caption]
+        + [e.label for e in at.expander]
+        + [j.value for j in at.json]
+    )
+    assert "Ablation 3 Phương pháp Cảnh báo sớm" in rendered
+    assert "Multi-Campaign Generalization" in rendered
+    assert "Ablation 5 Mô hình Nhân quả" in rendered
+    assert "ato_overlap_ate" in rendered
+
+
+
 
 
 

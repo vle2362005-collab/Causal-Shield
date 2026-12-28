@@ -176,4 +176,54 @@ def test_causal_core_locks_single_thread_deterministic_tree_params(synthetic_con
     np.testing.assert_allclose(r1["household_cate"]["cate"].to_numpy(), r2["household_cate"]["cate"].to_numpy(), rtol=0.0, atol=0.0)
 
 
+def test_oof_dr_ope_uses_propensity_adaptive_xlearner_and_beats_rfm_under_vip_bias():
+    """Under strong VIP treatment propensity (e -> 0.88) where VIPs are 0-lift Sure Things and mid-tier are Persuadables,
+    OOF DR-OPE must yield positive Qini and beat RFM on Top-30% DR lift while reporting JASA-2018 ATO ATE."""
+    import numpy as np
+    import pandas as pd
+    import causalshield.causal_core as cc
+
+    rng = np.random.default_rng(314)
+    n = 450
+    pre_monetary = rng.lognormal(mean=5.5, sigma=0.85, size=n)
+    pre_frequency = np.maximum(1, np.round(pre_monetary / 35.0 + rng.normal(0, 1.5, n)))
+    pre_recency = rng.integers(2, 65, size=n).astype(float)
+    z_m = (np.log1p(pre_monetary) - np.mean(np.log1p(pre_monetary))) / np.std(np.log1p(pre_monetary))
+    prop = 1.0 / (1.0 + np.exp(-(1.35 * z_m + 0.15)))
+    treated = rng.binomial(1, prop)
+
+    # VIPs (top 35% pre_monetary) have 0 lift; moderate shoppers with higher recency have +65 lift
+    vip_cut = float(np.percentile(pre_monetary, 65))
+    true_cate = np.where(pre_monetary >= vip_cut, 0.0, np.where(pre_recency >= 22, 65.0, 12.0))
+    baseline = 40.0 + 0.80 * pre_monetary + rng.normal(0.0, 35.0, size=n)
+    outcome = np.maximum(0.0, baseline + treated * true_cate)
+
+    panel = pd.DataFrame(
+        {
+            "household_key": np.arange(1, n + 1),
+            "treated": treated,
+            "outcome_sales": outcome,
+            "pre_recency_days": pre_recency,
+            "pre_frequency": pre_frequency,
+            "pre_monetary": pre_monetary,
+            "pre_avg_basket": pre_monetary / pre_frequency,
+            "pre_coupon_redemptions": rng.poisson(1.0, size=n).astype(float),
+            "pre_prior_campaigns": rng.binomial(2, 0.3, size=n).astype(float),
+            "pre_display_exposure": rng.uniform(0.05, 0.4, size=n),
+            "pre_mailer_exposure": rng.uniform(0.05, 0.3, size=n),
+            "primary_store_cluster": rng.choice(["CLUSTER_1", "CLUSTER_2"], size=n),
+            "primary_department": "GROCERY",
+            "age_desc": "Unknown",
+            "income_desc": "Unknown",
+            "has_demographics": False,
+        }
+    )
+    res = cc.run_causal_analysis(panel, random_state=42)
+    dr = res["dr_ope_summary"]
+    assert "ato_overlap_ate" in dr
+    assert dr["qini_causal_dr"] > 0.0
+    assert dr["top30_dr_avg_lift_causal"] > dr["top30_dr_avg_lift_rfm"]
+
+
+
 

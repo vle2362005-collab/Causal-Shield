@@ -9,6 +9,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from econml.dml import CausalForestDML, LinearDML
+from econml.metalearners import XLearner
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import make_pipeline
@@ -272,6 +273,15 @@ def _cross_fitted_oof_dr_evaluation(
     random_state: int,
 ) -> dict[str, Any]:
     """Compute strictly out-of-fold Doubly Robust scores & CATE rankings to avoid circular in-sample optimism."""
+    # Crump et al. (2009, Biometrika) optimal finite-variance common-support region e(X) in [0.10, 0.90]
+    crump_mask = (e_ov >= 0.10) & (e_ov <= 0.90)
+    if int(np.sum(crump_mask & (T_ov == 1))) >= 30 and int(np.sum(crump_mask & (T_ov == 0))) >= 30:
+        X_ov = X_ov[crump_mask]
+        T_ov = T_ov[crump_mask]
+        Y_ov = Y_ov[crump_mask]
+        e_ov = e_ov[crump_mask]
+        rfm_ov = rfm_ov[crump_mask]
+
     n = len(Y_ov)
     min_arm = int(min(np.sum(T_ov == 1), np.sum(T_ov == 0)))
     n_splits = min(3, max(2, min_arm // 5)) if min_arm >= 4 else 2
@@ -327,25 +337,26 @@ def _cross_fitted_oof_dr_evaluation(
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             if use_forest and len(tr_idx) >= 60:
-                dml_fold = CausalForestDML(
-                    model_y=lgb.LGBMRegressor(
-                        n_estimators=60,
-                        learning_rate=0.05,
-                        num_leaves=15,
-                        min_child_samples=min_leaf,
-                        n_jobs=1,
-                        deterministic=True,
-                        force_col_wise=True,
-                        random_state=random_state + fold_idx,
-                        verbose=-1,
-                    ),
-                    model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state + fold_idx)),
-                    discrete_treatment=True,
-                    n_estimators=60,
-                    min_samples_leaf=max(5, len(tr_idx) // 35),
-                    cv=2,
+                # Künzel et al. (2019, PNAS) Propensity-Adaptive X-Learner prevents 1/(T - e(x)) variance explosion
+                # in heavily imbalanced VIP propensity strata (e -> 0.90) during out-of-fold ranking evaluation.
+                base_y_reg = lgb.LGBMRegressor(
+                    n_estimators=80,
+                    learning_rate=0.04,
+                    num_leaves=12,
+                    min_child_samples=max(12, len(tr_idx) // 20),
                     n_jobs=1,
+                    deterministic=True,
+                    force_col_wise=True,
                     random_state=random_state + fold_idx,
+                    verbose=-1,
+                )
+                dml_fold = XLearner(
+                    models=base_y_reg,
+                    cate_models=make_pipeline(StandardScaler(), Ridge(alpha=50.0)),
+                    propensity_model=make_pipeline(
+                        StandardScaler(),
+                        LogisticRegression(C=1.0, max_iter=1000, random_state=random_state + fold_idx),
+                    ),
                 )
             else:
                 dml_fold = LinearDML(
@@ -358,9 +369,13 @@ def _cross_fitted_oof_dr_evaluation(
             dml_fold.fit(Y_tr, T_tr, X=X_tr)
             cate_oof[va_idx] = np.asarray(dml_fold.effect(X_va)).reshape(-1)
 
-    # Crump et al. (2009) [0.10, 0.90] overlap clipping stabilizes out-of-fold AIPW/DR inverse weights
+    # Crump et al. (2009) [0.10, 0.90] overlap clipping + Li, Morgan & Zaslavsky (2018, JASA) Overlap-Weighted DR ATE
     e_dr = np.clip(e_ov, 0.10, 0.90)
     dr_scores = (mu1_oof - mu0_oof) + (T_ov * (Y_ov - mu1_oof) / e_dr) - ((1.0 - T_ov) * (Y_ov - mu0_oof) / (1.0 - e_dr))
+    w_ato = e_dr * (1.0 - e_dr)
+    ato_num = w_ato * (mu1_oof - mu0_oof) + (1.0 - e_dr) * T_ov * (Y_ov - mu1_oof) - e_dr * (1.0 - T_ov) * (Y_ov - mu0_oof)
+    ato_overlap_ate = float(np.sum(ato_num) / max(float(np.sum(w_ato)), 1e-12))
+
     top_k = max(1, int(0.30 * n))
     idx_causal = np.argsort(-cate_oof)[:top_k]
     idx_rfm = np.argsort(-rfm_ov)[:top_k]
@@ -368,6 +383,7 @@ def _cross_fitted_oof_dr_evaluation(
 
     return {
         "evaluation_mode": "out_of_fold_cross_fitted",
+        "cate_oof_estimator": "Propensity-Adaptive X-Learner (PNAS 2019)" if (use_forest and n >= 90) else "Orthogonal LinearDML",
         "cv_folds": int(n_splits),
         "qini_causal_dr": round(_dr_qini_score(dr_scores, cate_oof), 4),
         "qini_rfm_dr": round(_dr_qini_score(dr_scores, rfm_ov), 4),
@@ -376,6 +392,7 @@ def _cross_fitted_oof_dr_evaluation(
         "top30_dr_avg_lift_rfm": round(float(np.mean(dr_scores[idx_rfm])), 4),
         "top30_dr_avg_lift_predictive": round(float(np.mean(dr_scores[idx_pred])), 4),
         "overall_dr_ate": round(float(np.mean(dr_scores)), 4),
+        "ato_overlap_ate": round(ato_overlap_ate, 4),
     }
 
 

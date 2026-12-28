@@ -172,6 +172,7 @@ FEATURE_VI_LABELS: dict[str, str] = {
     "norm_lag_1": "Doanh số tuần liền trước / nền (norm_lag_1)",
     "norm_lag_2": "Doanh số cách 2 tuần / nền (norm_lag_2)",
     "norm_lag_4": "Doanh số cách 4 tuần / nền (norm_lag_4)",
+    "norm_lag_8": "Doanh số cách 8 tuần / nền (norm_lag_8)",
     "norm_lag_52": "Doanh số cùng kỳ năm trước / nền (norm_lag_52)",
     "norm_rolling_mean_4": "Trung bình trượt 4 tuần / nền (norm_rolling_mean_4)",
     "norm_rolling_mean_8": "Trung bình trượt 8 tuần / nền (norm_rolling_mean_8)",
@@ -838,6 +839,7 @@ def main() -> None:
         fc_unavail_msg = sme_bundle["forecast_unavailable_reason"]
         fc_metrics = sme_bundle["forecast"]["metrics"] if fc_avail else {}
         fc_preds = sme_bundle["forecast"]["predictions"] if fc_avail else pd.DataFrame()
+        fc_ablation = sme_bundle["forecast"].get("ablation_table", pd.DataFrame()) if fc_avail else pd.DataFrame()
         shap_df = sme_bundle["forecast"]["shap_drivers"] if fc_avail else pd.DataFrame()
         dag_spec = sme_bundle["causal"]["dag_spec"]
         hh_cate = sme_bundle["causal"]["household_cate"]
@@ -879,6 +881,7 @@ def main() -> None:
         fc_unavail_msg = ""
         fc_metrics = data["forecast_metrics"]
         fc_preds = data["forecast_preds"]
+        fc_ablation = data.get("forecast_ablation", pd.DataFrame())
         shap_df = data["shap_drivers"]
         dag_spec = data["dag_spec"]
         hh_cate = data["household_cate"]
@@ -903,7 +906,9 @@ def main() -> None:
     hill_rec = data["hillstrom_recovery"]
     hill_curves = data["hillstrom_curves"]
     hill_rct_profit = data["hillstrom_rct_profit"]
+    hill_ablation = data.get("hillstrom_ablation", pd.DataFrame())
     hill_metrics = data["hillstrom_metrics"]
+    multi_camp_tbl = data.get("multi_campaign_table", pd.DataFrame())
     cannib_tbl = data["cannibalization_table"]
     cannib_sum = data["cannibalization_summary"]
 
@@ -1148,6 +1153,28 @@ def main() -> None:
                             "severity_score": st.column_config.NumberColumn("Độ nghiêm trọng", format="%.3f"),
                         },
                     )
+
+                if not fc_ablation.empty:
+                    with st.expander(
+                        "Bảng Đối chứng Thực nghiệm Ablation 3 Phương pháp Cảnh báo sớm (Ngưỡng cứng BI -20% vs. Global Conformal vs. Locally-Adaptive Weighted Conformal)"
+                    ):
+                        abl_disp = fc_ablation.copy()
+                        for pct_c in ["false_alarm_rate", "empirical_coverage", "series_coverage_std", "mean_relative_width"]:
+                            if pct_c in abl_disp.columns:
+                                abl_disp[pct_c] = (abl_disp[pct_c].astype(float) * 100.0).round(2)
+                        st.dataframe(
+                            abl_disp,
+                            width="stretch",
+                            hide_index=True,
+                            column_config={
+                                "method": st.column_config.TextColumn("Phương pháp Cảnh báo"),
+                                "false_alarm_rate": st.column_config.NumberColumn("Báo động giả Calibration (%)", format="%.2f%%"),
+                                "empirical_coverage": st.column_config.NumberColumn("Độ phủ Thực tế Test (%)", format="%.2f%%"),
+                                "series_coverage_std": st.column_config.NumberColumn("Độ lệch phủ giữa các ngành — Std (%)", format="%.2f%%"),
+                                "mean_relative_width": st.column_config.NumberColumn("Độ rộng dải tương đối (%)", format="%.2f%%"),
+                                "n_alerts": st.column_config.NumberColumn("Số điểm cảnh báo Test"),
+                            },
+                        )
 
     # ------------------------------------------------------------------
     # TAB 2: CAUSAL LAB (3 GIFTS + REFUTATIONS + HILLSTROM RCT PROOF)
@@ -1554,6 +1581,34 @@ def main() -> None:
                     unsafe_allow_html=True,
                 )
 
+        if not is_sme_mode and not multi_camp_tbl.empty:
+            st.markdown(
+                render_section_header_html(
+                    "7. Thực nghiệm Tổng quát hóa Đa Chiến dịch Lịch sử (Multi-Campaign Generalization: Campaign 8 · 13 · 18)",
+                    "Kiểm chứng lặp lại trên 3 chiến dịch TypeA độc lập theo thời gian (Day 412 · Day 504 · Day 587) để chứng minh hiện tượng BI ảo giác VIP và quy luật ATC > ATT không phải ngẫu nhiên ở 1 chiến dịch.",
+                ),
+                unsafe_allow_html=True,
+            )
+            st.dataframe(
+                multi_camp_tbl,
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "campaign_id": st.column_config.NumberColumn("Mã Chiến dịch"),
+                    "campaign_type": st.column_config.TextColumn("Loại KM"),
+                    "start_day": st.column_config.NumberColumn("Ngày bắt đầu (START_DAY)"),
+                    "n_treated": st.column_config.NumberColumn("Số hộ Nhận mã (T=1)"),
+                    "n_control": st.column_config.NumberColumn("Đối chứng (T=0)"),
+                    "naive_ate": st.column_config.NumberColumn("Ảo giác BI Naive ($/hộ)", format="$%+,.2f"),
+                    "linear_dml_ate": st.column_config.NumberColumn("LinearDML ATE ($/hộ)", format="$%+,.2f"),
+                    "causal_forest_ate": st.column_config.NumberColumn("CausalForest ATE ($/hộ)", format="$%+,.2f"),
+                    "att": st.column_config.NumberColumn("ATT Đã gửi T=1 ($/hộ)", format="$%+,.2f"),
+                    "atc": st.column_config.NumberColumn("ATC Bị bỏ quên T=0 ($/hộ)", format="$%+,.2f"),
+                    "bias_removed_pct": st.column_config.NumberColumn("Tỷ lệ khử nhiễu VIP (%)", format="%.1f%%"),
+                    "atc_exceeds_att": st.column_config.CheckboxColumn("ATC > ATT?"),
+                },
+            )
+
         st.divider()
         st.markdown(
             render_section_header_html(
@@ -1619,6 +1674,31 @@ def main() -> None:
                     "realized_roi_pct": st.column_config.NumberColumn("ROI Thực tế (%)", format="%+.1f%%"),
                 },
             )
+
+        if not hill_ablation.empty:
+            with st.expander(
+                "Xem Ma trận Thực nghiệm Ablation 5 Mô hình Nhân quả × 2 Nhánh RCT (Mens & Womens E-Mail) × 3 Bậc Chi phí ($0.15 · $1.50 · $3.00) kèm Paired Bootstrap 95% CI & p-value"
+            ):
+                st.dataframe(
+                    hill_ablation,
+                    width="stretch",
+                    hide_index=True,
+                    column_config={
+                        "treatment_arm": st.column_config.TextColumn("Nhánh Chiến dịch RCT"),
+                        "ground_truth_ate": st.column_config.NumberColumn("ATE Đáp án thật ($)", format="$%.4f"),
+                        "promo_cost": st.column_config.NumberColumn("Chi phí Mã ($/khách)", format="$%.2f"),
+                        "model": st.column_config.TextColumn("Mô hình / Chiến lược"),
+                        "is_causal_model": st.column_config.CheckboxColumn("Mô hình Nhân quả?"),
+                        "estimated_ate": st.column_config.NumberColumn("ATE Ước lượng ($)", format="$%.4f"),
+                        "qini_coeff": st.column_config.NumberColumn("Hệ số Qini Holdout", format="%,.1f"),
+                        "n_targeted": st.column_config.NumberColumn("Số khách chọn phát"),
+                        "realized_net_profit": st.column_config.NumberColumn("Lãi ròng Thực tế RCT ($)", format="$%+,.2f"),
+                        "profit_diff_vs_rfm": st.column_config.NumberColumn("Chênh lệch vượt RFM ($)", format="$%+,.2f"),
+                        "diff_ci95_lower": st.column_config.NumberColumn("Bootstrap 95% CI Thấp ($)", format="$%+,.2f"),
+                        "diff_ci95_upper": st.column_config.NumberColumn("Bootstrap 95% CI Cao ($)", format="$%+,.2f"),
+                        "p_value_vs_rfm": st.column_config.NumberColumn("p-value (vs. RFM)", format="%.4f"),
+                    },
+                )
 
     # ------------------------------------------------------------------
     # TAB 3: FILTER-COUPLED WHAT-IF PROFIT OPTIMIZER

@@ -1,8 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T21:23:09.941524+00:00",
+  "generated_at": "2026-12-28T17:42:46.577785+00:00",
   "parquet_keys": [
     "forecast_preds",
+    "forecast_ablation",
     "shap_drivers",
     "balance_table",
     "ate_comparison",
@@ -10,9 +11,11 @@
     "refutations",
     "sensitivity_curve",
     "discovery_roles",
+    "multi_campaign_table",
     "hillstrom_recovery",
     "hillstrom_curves",
     "hillstrom_rct_profit",
+    "hillstrom_ablation",
     "cannibalization_table"
   ],
   "json_keys": [
@@ -27,7 +30,7 @@
     "cannibalization_summary",
     "default_fairness_summary"
   ],
-  "total_size_mb": 0.3706,
+  "total_size_mb": 0.3912,
   "dataset_stats": {
     "total_raw_records": 39609514,
     "n_households": 2500,

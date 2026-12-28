@@ -74,3 +74,50 @@ def test_forecasting_locally_adaptive_conformal_isolates_noisy_small_series(synt
     grocery = preds[(preds["store_cluster"] == "CLUSTER_1") & (preds["department"] == "GROCERY")].tail(4)
     assert (grocery["lower_bound"] > 450.0).all()
     assert grocery["is_decline_alert"].sum() >= 3
+
+
+def test_forecasting_returns_three_method_conformal_ablation_table(synthetic_weekly_panel):
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(2027)
+    # Add a high-volatility series alongside low-volatility series so Global Conformal suffers uneven series coverage
+    high_vol = []
+    for w in range(1, 61):
+        woy = ((w - 1) % 52) + 1
+        high_vol.append(
+            {
+                "week_no": w,
+                "week_of_year": woy,
+                "store_cluster": "CLUSTER_1",
+                "department": "FLORAL_VOLATILE",
+                "sales_value": max(20.0, float(350.0 + rng.normal(0.0, 115.0))),
+                "quantity": 30,
+                "active_households": 15,
+                "display_rate": 0.2,
+                "mailer_rate": 0.1,
+            }
+        )
+    panel = pd.concat([synthetic_weekly_panel, pd.DataFrame(high_vol)], ignore_index=True)
+    res = run_conformal_early_warning(panel, alpha=0.10, test_weeks=10, cal_weeks=12)
+
+    assert "ablation_table" in res
+    abl = res["ablation_table"]
+    assert {
+        "method",
+        "false_alarm_rate",
+        "empirical_coverage",
+        "series_coverage_std",
+        "mean_relative_width",
+        "n_alerts",
+    }.issubset(abl.columns)
+    methods = set(abl["method"])
+    assert {"Hard BI Threshold (-20%)", "Global Split Conformal", "Locally-Adaptive Weighted Conformal"}.issubset(methods)
+    abl_idx = abl.set_index("method")
+    # Global Conformal bloats width due to FLORAL_VOLATILE (missing real GROCERY crash alerts or inflating width),
+    # whereas Locally-Adaptive Weighted Conformal maintains sharper relative width AND detects the GROCERY crash!
+    assert abl_idx.loc["Locally-Adaptive Weighted Conformal", "mean_relative_width"] < (
+        abl_idx.loc["Global Split Conformal", "mean_relative_width"]
+    )
+    assert abl_idx.loc["Locally-Adaptive Weighted Conformal", "n_alerts"] >= 3
+

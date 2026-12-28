@@ -15,12 +15,12 @@
 ### Độ khớp với Thể lệ Bảng C (Khoa học Dữ liệu)
 | Tiêu chí Bảng C | Cách CausalShield đáp ứng |
 |---|---|
-| **Làm sạch & tích hợp Big Data** | Xử lý out-of-core **39.609.514 bản ghi** liên kết 8 bảng (*Dunnhumby Complete Journey*) bằng DuckDB thành UI Cache gọn nhẹ (`0,37 MB`). |
+| **Làm sạch & tích hợp Big Data** | Xử lý out-of-core **39.609.514 bản ghi** liên kết 8 bảng (*Dunnhumby Complete Journey*) bằng DuckDB thành UI Cache gọn nhẹ (`0,39 MB`). |
 | **Phân tích thống kê, hành vi & xu hướng** | Ứng dụng trọn bộ **Khám phá Nhân quả (Temporal PC + GES BIC)**, **Khung Kết quả Tiềm năng (`ATE / ATT / ATC` & mô phỏng cá nhân `ITE ≈ CATE`)**, **Suy luận Nhân quả (`do-calculus`, `Double ML`)** và **Kinh tế lượng `Two-Way Fixed Effects`** bóc tách tự ăn thịt kệ hàng (*Cannibalization vs. Halo*). |
-| **Mô hình dự báo & Phát hiện bất thường** | LightGBM chuẩn hóa theo nền + **Locally-Adaptive Split Conformal Prediction** (bảo chứng độ phủ $1-\alpha$, báo giả `3,92% ≤ 5%`) phát hiện sớm sụt giảm `3,2 tuần` kèm TreeSHAP nguyên nhân gốc. |
+| **Mô hình dự báo & Phát hiện bất thường** | **Seasonal-Residual L1 LightGBM** (`WAPE 8,06% < Seasonal Naive 8,35%`, `sMAPE 17,28% < 18,57%`) + **Recency-Weighted Locally-Adaptive Conformal Prediction** (độ phủ thực nghiệm `88,73%`, báo giả `3,43% ≤ 5%` so với ngưỡng cứng BI `14,22%`) phát hiện sớm sụt giảm `5,0 tuần` kèm TreeSHAP nguyên nhân gốc. |
 | **Tối ưu hóa vận hành & Hỗ trợ ra quyết định** | Bộ tối ưu phân bổ ngân sách có ràng buộc (*Filter-Coupled What-If Profit Optimizer*), hỗ trợ khẩu vị rủi ro cận dưới **LCB (`ROI 76,9%`)**, **Ràng buộc Công bằng 4/5 (`WARN → PASS`, chi phí đánh đổi chỉ `1,02%`)** và xuất **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)**. |
 | **Trực quan hóa phục vụ quản trị** | Giao diện **Clean Light Editorial 5 Tab** bằng Streamlit + Plotly, tích hợp trạm nạp CSV KiotViet/Sapo & hóa đơn thật **UCI Online Retail** đồng bộ trực tiếp toàn bộ Tab 1–5. |
-| **Phương pháp luận chặt, minh bạch & Đạo đức dữ liệu** | Kiểm chứng đa tầng không vòng vo (Lãi thực Holdout Hillstrom RCT `+$1.408,81`, Overlap/SMD `< 0,10`, **5/5 Refutation Tests** cả OLS lẫn LinearDML, **Cinelli-Hazlett OVB**, OOF DR-OPE), ẩn danh `SHA-256` (0 PII) và *Model Card*. |
+| **Phương pháp luận chặt, minh bạch & Đạo đức dữ liệu** | Kiểm chứng đa tầng không vòng vo (**Ablation 5 Mô hình × 2 Nhánh RCT × 3 Mức chi phí kèm Paired Bootstrap 95% CI** trên Hillstrom RCT, Lãi thực Holdout `+$1.408,81`, **Tổng quát hóa 3/3 Chiến dịch `Campaign 8 · 13 · 18`**, Overlap/SMD `< 0,10`, **5/5 Refutation Tests**, **Cinelli-Hazlett OVB**, **Propensity-Adaptive X-Learner OOF DR-OPE `Qini +9.005,4`**), ẩn danh `SHA-256` (0 PII) và *Model Card*. |
 
 ---
 
@@ -91,7 +91,7 @@ Hệ thống được thiết kế theo mô hình **Decoupled Offline Analytics 
 | **Backend & API / Pipeline Orchestration** | **Python `3.12`** dạng gói module chuẩn (`src/causalshield/` gồm 14 module) + CLI điều phối 1 lệnh (`scripts/run_pipeline.py`, `scripts/fetch_datasets.py`) + bộ nhận diện cột tự động tiếng Việt KiotViet/Sapo & tiếng Anh `UCI Online Retail`. | Tách dịch vụ **FastAPI** (REST API & Webhook nối trực tiếp KiotViet/Sapo/Haravan/Zalo OA) + lịch chạy batch hằng tuần (**APScheduler / Cron**) trong **1 Docker container** (RAM 8–16 GB, không cần GPU). |
 | **Database & Storage (Lưu trữ & OLAP)** | **Embedded Analytical Lakehouse:**<br>• **DuckDB `2.0.1`:** OLAP nhúng xử lý SQL out-of-core trên **39.609.514 dòng CSV** không tràn RAM.<br>• **Apache Parquet (`PyArrow`, nén Snappy):** Đóng gói **UI Cache tĩnh chỉ `0,37 MB`** (`artifacts/ui_cache/`).<br>• **SHA-256 Anonymization:** Băm một chiều mã/SĐT khách hàng ngay cổng nạp CSV. | **DuckDB + Object Storage (S3 / MinIO)** phân tách dữ liệu multi-tenant theo doanh nghiệp, kết hợp **PostgreSQL** lưu nhật ký chiến dịch và lịch sử cảnh báo. |
 | **Data Science & Causal ML Engine** | • **Dự báo & Giải thích:** `LightGBM`, `TreeSHAP`, Locally-Adaptive Split Conformal.<br>• **Khám phá & Suy luận Nhân quả:** `Temporal PC + GES BIC`, `DoWhy` + `EconML` (`LinearDML`, `CausalForestDML`), **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**.<br>• **Tối ưu & Công bằng:** `Mean / LCB Policy` + `4/5 Fairness Quota Rebalancer`. | Bổ sung biến công cụ (**Instrumental Variables**) cho các đợt xả hàng tồn kho động và mô hình hóa khuyến mãi đa mức mệnh giá (**Multi-Valued Continuous Treatment**). |
-| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **55/55 bài kiểm thử tự động PASS** bao phủ toàn bộ 4 tầng, Causal Discovery, 5/5 Refutations, Two-Way FE Cannibalization, 4/5 Fairness Rebalancer, chống XSS Bản tin A4 và smoke test 5 tab USD/VNĐ. | Bổ sung GitHub Actions CI/CD chạy tự động bộ 55 bài kiểm thử trên mỗi Pull Request. |
+| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **62/62 bài kiểm thử tự động PASS** bao phủ toàn bộ 4 tầng, Ablation Conformal 3 bậc, Causal Discovery, 5/5 Refutations, Đa chiến dịch `8 · 13 · 18`, Ablation Hillstrom 5 mô hình × 2 nhánh × 3 chi phí Bootstrap CI, Two-Way FE Cannibalization, 4/5 Fairness Rebalancer, chống XSS Bản tin A4 và smoke test 5 tab USD/VNĐ. | Bổ sung GitHub Actions CI/CD chạy tự động bộ 62 bài kiểm thử trên mỗi Pull Request. |
 
 ### 4.2. Vì sao chọn **DuckDB + Parquet** thay vì MySQL / PostgreSQL truyền thống?
 - MySQL/PostgreSQL là cơ sở dữ liệu giao dịch theo hàng (**OLTP**): nạp và `JOIN`/`GROUP BY` 36,8 triệu dòng `causal_data.csv` với 2,59 triệu giao dịch rất chậm, nặng ổ cứng và đòi hỏi cài đặt dịch vụ DB riêng.
@@ -131,7 +131,7 @@ causalshield/
 ├── artifacts/ui_cache/                # [PRECOMPUTED UI CACHE — 0,37 MB] Chạy Dashboard ngay không cần tải 2GB CSV thô
 ├── data/sample_real_uci_sme/          # [DỮ LIỆU HÓA ĐƠN SME THẬT] Cặp CSV trích xuất từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # [CLI VẬN HÀNH OFFLINE] fetch_datasets.py & run_pipeline.py
-├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 55/55 PASS] 11 module pytest bao phủ toàn diện hệ thống
+├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 62/62 PASS] 11 module pytest bao phủ toàn diện hệ thống
 └── docs/                              # [TÀI LIỆU KỸ THUẬT, SLIDE THUYẾT TRÌNH & ẢNH MINH HỌA]
     ├── assets/                        # Bộ 8 ảnh minh họa HD phục vụ README.md
     ├── CausalShield-C36-BanKet.pptx   # Bộ Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
@@ -153,5 +153,5 @@ causalshield/
 3. **Doanh nghiệp vừa nhạy cảm dữ liệu (On-Premise Docker):** Chạy 1 Docker container nội bộ trên máy chủ 8–16 GB RAM (không cần GPU), dữ liệu không rời khỏi doanh nghiệp.
 
 ### Trạng thái hoàn thiện & Lộ trình mở rộng
-- **Đã hoàn thành & Kiểm chứng 100% (55/55 Test PASS):** Toàn bộ kiến trúc 4 tầng trên **39.609.514 bản ghi Dunnhumby**, **64.000 khách Hillstrom RCT** (lãi thực Holdout không vòng vo), cặp hóa đơn thật **UCI Online Retail (`DOI: 10.24432/C5BW33`)**, **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**, **4/5 Fairness Quota Rebalancer (`WARN → PASS`)**, **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)** và ứng dụng Web 5 Tab chạy 24/7 tại `https://causalshield.streamlit.app`.
+- **Đã hoàn thành & Kiểm chứng 100% (62/62 Test PASS):** Toàn bộ kiến trúc 4 tầng trên **39.609.514 bản ghi Dunnhumby** (`Campaign 8, 13, 18`), **64.000 khách Hillstrom RCT** (lãi thực Holdout không vòng vo & ma trận Ablation 5 mô hình × 2 nhánh × 3 bậc chi phí kèm Paired Bootstrap 95% CI), cặp hóa đơn thật **UCI Online Retail (`DOI: 10.24432/C5BW33`)**, **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**, **4/5 Fairness Quota Rebalancer (`WARN → PASS`)**, **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)** và ứng dụng Web 5 Tab chạy 24/7 tại `https://causalshield.streamlit.app`.
 - **Định hướng mở rộng sau cuộc thi:** Đóng gói Connector API / Webhook tự động đồng bộ hằng đêm với KiotViet, Sapo, Haravan & Zalo ZNS; mở rộng mô hình biến công cụ (*Instrumental Variables*) cho các đợt thanh lý hàng tồn kho động và tối ưu khuyến mãi đa bậc mệnh giá.

@@ -1,4 +1,4 @@
-"""Layer 2: Chronological normalized-ratio LightGBM forecasting, Asymmetric Locally-Adaptive Conformal early-warning, and SHAP drivers."""
+"""Layer 2: Seasonal-Residual LightGBM forecasting, Recency-Weighted Locally-Adaptive Conformal early-warning, SHAP drivers & 3-way Ablation."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import shap
 
 FEATURE_COLS: list[str] = [
     "norm_lag_4",
+    "norm_lag_8",
     "norm_lag_52",
     "norm_rolling_mean_8",
     "week_sin",
@@ -46,6 +47,25 @@ def _conformal_quantile(scores: np.ndarray, level: float, default: float = 1.645
     return max(0.0, float(np.quantile(scores, q_adj, method="higher")))
 
 
+def _weighted_conformal_quantile(
+    scores: np.ndarray,
+    weights: np.ndarray,
+    level: float,
+    default: float = 1.645,
+) -> float:
+    """Barber et al. (2023, Annals of Statistics) non-exchangeable recency-weighted conformal quantile."""
+    n = len(scores)
+    if n == 0:
+        return default
+    ord_i = np.argsort(scores, kind="mergesort")
+    v_s = scores[ord_i]
+    w_s = np.maximum(weights[ord_i], 1e-9)
+    w_tot = float(np.sum(w_s) + np.max(w_s))
+    cdf = np.cumsum(w_s) / w_tot
+    idx = int(np.searchsorted(cdf, level, side="left"))
+    return max(0.0, float(v_s[min(idx, n - 1)]))
+
+
 def run_conformal_early_warning(
     weekly_df: pd.DataFrame,
     alpha: float = 0.10,
@@ -55,36 +75,35 @@ def run_conformal_early_warning(
     max_series: int = 35,
     random_state: int = 42,
 ) -> dict[str, Any]:
-    """Train chronological normalized-ratio LightGBM with Asymmetric Locally-Adaptive Split Conformal intervals.
+    """Train Seasonal-Residual LightGBM with Recency-Weighted Locally-Adaptive Split Conformal intervals & Ablation."""
+    df_raw = weekly_df.copy()
+    df_raw = df_raw.sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
 
-    Methodological guarantees:
-    - Trims initial cohort onboarding ramp-up weeks on long panels (<50% steady-state volume).
-    - Reindexes active `(store_cluster, department)` onto a complete contiguous `week_no` grid (0-sales filled).
-    - Uses out-of-sample rolling volatility `local_sigma = clip(norm_rolling_std_8, 0.05, 1.50)` and separate
-      upper/lower Conformal quantiles (`1 - alpha/2` each) so large upward promotional spikes never blow out
-      the lower early-warning bound to zero while preserving two-sided `(1 - alpha)` coverage.
-    """
-    df = weekly_df.copy()
-    df = df.sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
+    # Identify steady-state start week on long multi-year panels WITHOUT discarding weeks 1..52 before lag_52 computation!
+    raw_weeks = np.sort(df_raw["week_no"].unique())
+    if len(raw_weeks) < 8:
+        raise ValueError(f"Need at least 8 unique weeks for temporal train/cal/test split, got {len(raw_weeks)}")
 
-    # Trim initial cohort onboarding ramp-up weeks on multi-year panels (e.g. Dunnhumby weeks 1..15)
-    raw_weeks = np.sort(df["week_no"].unique())
+    first_steady_week = int(raw_weeks[0])
     if len(raw_weeks) >= 40:
-        wk_totals = df.groupby("week_no")["sales_value"].sum().sort_index()
+        wk_totals = df_raw.groupby("week_no")["sales_value"].sum().sort_index()
         med_total = float(wk_totals.median())
-        steady = wk_totals[wk_totals >= 0.50 * med_total]
+        steady = wk_totals[wk_totals >= 0.75 * med_total]
         if not steady.empty and len(raw_weeks) - int(np.searchsorted(raw_weeks, steady.index[0])) >= 30:
             first_steady_week = int(steady.index[0])
-            df = df[df["week_no"] >= first_steady_week].reset_index(drop=True)
 
-    unique_all_weeks = np.sort(df["week_no"].unique())
-    if len(unique_all_weeks) < 8:
-        raise ValueError(f"Need at least 8 unique weeks for temporal train/cal/test split, got {len(unique_all_weeks)}")
-    pre_eff_test = min(test_weeks, max(2, len(unique_all_weeks) // 5))
-    pre_eff_cal = min(cal_weeks, max(2, len(unique_all_weeks) // 5))
-    pre_train_end = int(unique_all_weeks[-(pre_eff_test + pre_eff_cal) - 1])
+    df_steady = df_raw[df_raw["week_no"] >= first_steady_week].reset_index(drop=True)
+    unique_steady_weeks = np.sort(df_steady["week_no"].unique())
+    if len(unique_steady_weeks) < 8:
+        df_steady = df_raw.copy()
+        first_steady_week = int(raw_weeks[0])
+        unique_steady_weeks = raw_weeks
 
-    train_sub = df[df["week_no"] <= pre_train_end]
+    pre_eff_test = min(test_weeks, max(2, len(unique_steady_weeks) // 5))
+    pre_eff_cal = min(cal_weeks, max(2, len(unique_steady_weeks) // 5))
+    pre_train_end = int(unique_steady_weeks[-(pre_eff_test + pre_eff_cal) - 1])
+
+    train_sub = df_steady[df_steady["week_no"] <= pre_train_end]
     train_stats = (
         train_sub.groupby(["store_cluster", "department"], as_index=False)
         .agg(
@@ -93,7 +112,7 @@ def run_conformal_early_warning(
         )
     )
     series_stats = (
-        df.groupby(["store_cluster", "department"], as_index=False)
+        df_steady.groupby(["store_cluster", "department"], as_index=False)
         .agg(
             n_weeks=("week_no", "nunique"),
             total_sales=("sales_value", "sum"),
@@ -104,7 +123,7 @@ def run_conformal_early_warning(
     series_stats["train_weeks"] = series_stats["train_weeks"].fillna(0).astype(int)
     series_stats["train_mean"] = series_stats["train_mean"].fillna(0.0)
 
-    min_train_w = max(3, int(0.5 * len(unique_all_weeks[unique_all_weeks <= pre_train_end])))
+    min_train_w = max(3, int(0.5 * len(unique_steady_weeks[unique_steady_weeks <= pre_train_end])))
     valid_series = series_stats[
         (series_stats["n_weeks"] >= min_series_weeks) & (series_stats["train_weeks"] >= min_train_w)
     ].sort_values("total_sales", ascending=False)
@@ -117,44 +136,47 @@ def run_conformal_early_warning(
     if valid_series.empty:
         valid_series = series_stats.sort_values("total_sales", ascending=False).head(max_series)
 
-    # Complete contiguous week grid so missing zero-sales weeks are represented explicitly
-    min_w, max_w = int(df["week_no"].min()), int(df["week_no"].max())
+    # Complete contiguous week grid starting at raw min_w so 52-week seasonal history is preserved before steady cut
+    min_w, max_w = int(df_raw["week_no"].min()), int(df_raw["week_no"].max())
     all_weeks = pd.DataFrame({"week_no": np.arange(min_w, max_w + 1, dtype=int)})
     all_weeks["week_of_year"] = ((all_weeks["week_no"] - 1) % 52) + 1
     grid = valid_series[["store_cluster", "department"]].merge(all_weeks, how="cross")
 
     value_cols = ["store_cluster", "department", "week_no", "sales_value", "quantity", "active_households", "display_rate", "mailer_rate"]
-    present_cols = [c for c in value_cols if c in df.columns]
-    df = grid.merge(df[present_cols], on=["store_cluster", "department", "week_no"], how="left")
+    present_cols = [c for c in value_cols if c in df_raw.columns]
+    df = grid.merge(df_raw[present_cols], on=["store_cluster", "department", "week_no"], how="left")
     for fill_col in ["sales_value", "quantity", "active_households", "display_rate", "mailer_rate"]:
         if fill_col in df.columns:
             df[fill_col] = df[fill_col].fillna(0.0)
 
     df = df.sort_values(["store_cluster", "department", "week_no"]).reset_index(drop=True)
 
-    unique_weeks = np.sort(df["week_no"].unique())
-    n_weeks = len(unique_weeks)
+    steady_grid_weeks = np.sort(df.loc[df["week_no"] >= first_steady_week, "week_no"].unique())
+    n_weeks = len(steady_grid_weeks)
     if n_weeks < 8:
         raise ValueError(f"Need at least 8 unique weeks for temporal train/cal/test split, got {n_weeks}")
 
     eff_test = min(test_weeks, max(2, n_weeks // 5))
     eff_cal = min(cal_weeks, max(2, n_weeks // 5))
-    train_end_week = int(unique_weeks[-(eff_test + eff_cal) - 1])
-    cal_end_week = int(unique_weeks[-eff_test - 1])
+    train_end_week = int(steady_grid_weeks[-(eff_test + eff_cal) - 1])
+    cal_end_week = int(steady_grid_weeks[-eff_test - 1])
 
-    # Compute series scale strictly on train split (zero temporal leakage)
+    # Compute series scale strictly on steady-state train split (zero temporal leakage)
     train_scale = (
-        df[df["week_no"] <= train_end_week]
+        df[(df["week_no"] >= first_steady_week) & (df["week_no"] <= train_end_week)]
         .groupby(["store_cluster", "department"], as_index=False)["sales_value"]
         .mean()
         .rename(columns={"sales_value": "series_train_mean"})
     )
-    global_train_mean = max(float(df.loc[df["week_no"] <= train_end_week, "sales_value"].mean()), 1.0)
+    global_train_mean = max(
+        float(df.loc[(df["week_no"] >= first_steady_week) & (df["week_no"] <= train_end_week), "sales_value"].mean()),
+        1.0,
+    )
     df = df.merge(train_scale, on=["store_cluster", "department"], how="left")
     df["series_train_mean"] = df["series_train_mean"].fillna(global_train_mean).clip(lower=1.0)
     df["norm_sales"] = df["sales_value"] / df["series_train_mean"]
 
-    # Strictly causal lagged features per (store_cluster, department)
+    # Strictly causal lagged features (horizon >= 4 weeks prevents multi-week demand collapses from masking alerts)
     grp_raw = df.groupby(["store_cluster", "department"], sort=False)["sales_value"]
     grp_norm = df.groupby(["store_cluster", "department"], sort=False)["norm_sales"]
 
@@ -164,23 +186,40 @@ def run_conformal_early_warning(
     df["naive_sales"] = df["lag_52"].fillna(df["lag_4"]).fillna(df["lag_1"])
 
     df["norm_lag_1"] = grp_norm.shift(1)
-    df["norm_lag_2"] = grp_norm.shift(2).fillna(df["norm_lag_1"])
-    df["norm_lag_4"] = grp_norm.shift(4).fillna(df["norm_lag_2"])
-    df["norm_lag_52"] = grp_norm.shift(52).fillna(df["norm_lag_4"])
-    df["norm_rolling_mean_4"] = grp_norm.transform(lambda s: s.shift(1).rolling(4, min_periods=1).mean())
-    df["norm_rolling_mean_8"] = grp_norm.transform(lambda s: s.shift(1).rolling(8, min_periods=1).mean())
-    df["norm_rolling_std_8"] = grp_norm.transform(lambda s: s.shift(1).rolling(8, min_periods=2).std()).fillna(0.08)
+    df["norm_lag_4"] = grp_norm.shift(4).fillna(df["norm_lag_1"])
+    df["norm_lag_8"] = grp_norm.shift(8).fillna(df["norm_lag_4"])
+    raw_norm_lag52 = grp_norm.shift(52)
+    df["has_true_lag52"] = raw_norm_lag52.notna()
+    df["norm_lag_52"] = raw_norm_lag52.fillna(df["norm_lag_4"])
+    df["norm_rolling_mean_8"] = grp_norm.transform(lambda s: s.shift(2).rolling(8, min_periods=1).mean()).fillna(df["norm_lag_4"])
+    df["norm_rolling_std_8"] = grp_norm.transform(lambda s: s.shift(2).rolling(8, min_periods=2).std()).fillna(0.08)
 
-    # Purely causal deseasonalized volatility scale per series on train split (immune to tree overfitting & seasonal wave)
-    df["abs_lag4_diff"] = (df["norm_sales"] - df["norm_lag_4"]).abs()
+    # Activate Seasonal-Rolling Residual Anchor when training window spans multi-year 52-week history (>=30% true lag_52 rows)
+    tr_lag52_share = float(
+        df.loc[(df["week_no"] >= first_steady_week) & (df["week_no"] <= train_end_week), "has_true_lag52"].mean()
+    )
+    use_seasonal_anchor = bool(tr_lag52_share >= 0.30)
+    if use_seasonal_anchor:
+        df["seasonal_anchor"] = 0.60 * df["norm_lag_52"] + 0.40 * df["norm_rolling_mean_8"]
+    else:
+        df["seasonal_anchor"] = 0.0
+    df["residual_target"] = df["norm_sales"] - df["seasonal_anchor"]
+    df["abs_anchor_diff"] = (
+        (df["norm_sales"] - (0.60 * df["norm_lag_52"] + 0.40 * df["norm_rolling_mean_8"])).abs()
+        if use_seasonal_anchor
+        else (df["norm_sales"] - df["norm_lag_4"]).abs()
+    )
+
     train_vol = (
-        df[df["week_no"] <= train_end_week]
-        .groupby(["store_cluster", "department"], as_index=False)["abs_lag4_diff"]
+        df[(df["week_no"] >= first_steady_week) & (df["week_no"] <= train_end_week)]
+        .groupby(["store_cluster", "department"], as_index=False)["abs_anchor_diff"]
         .mean()
-        .rename(columns={"abs_lag4_diff": "series_train_mad"})
+        .rename(columns={"abs_anchor_diff": "series_train_mad"})
     )
     df = df.merge(train_vol, on=["store_cluster", "department"], how="left")
-    df["local_sigma"] = df["series_train_mad"].fillna(0.08).clip(lower=0.035, upper=1.50)
+    df["local_sigma"] = (0.65 * df["series_train_mad"].fillna(0.08) + 0.35 * df["norm_rolling_std_8"]).clip(
+        lower=0.035, upper=1.50
+    )
 
     df["week_sin"] = np.sin(2.0 * np.pi * df["week_of_year"] / 52.0)
     df["week_cos"] = np.cos(2.0 * np.pi * df["week_of_year"] / 52.0)
@@ -192,37 +231,58 @@ def run_conformal_early_warning(
     df["cluster_code"] = df["store_cluster"].astype(str).map(cluster_map).astype(int)
     df["dept_code"] = df["department"].astype(str).map(dept_map).astype(int)
 
-    model_df = df.dropna(subset=["lag_1", "norm_lag_2", "norm_lag_4", "norm_rolling_mean_8"]).copy()
+    # Now slice to steady-state window after all lag_52 features are safely populated
+    model_df = df[df["week_no"] >= first_steady_week].dropna(
+        subset=["lag_1", "norm_lag_4", "norm_rolling_mean_8"]
+    ).copy()
     train_df = model_df[model_df["week_no"] <= train_end_week].copy()
     cal_df = model_df[(model_df["week_no"] > train_end_week) & (model_df["week_no"] <= cal_end_week)].copy()
     test_df = model_df[model_df["week_no"] > cal_end_week].copy()
 
     model = lgb.LGBMRegressor(
-        n_estimators=160,
-        learning_rate=0.04,
-        num_leaves=15,
-        min_child_samples=max(3, min(20, len(train_df) // 15)),
+        objective="regression_l1" if use_seasonal_anchor else "regression",
+        n_estimators=150,
+        learning_rate=0.035 if use_seasonal_anchor else 0.04,
+        num_leaves=12 if use_seasonal_anchor else 15,
+        min_child_samples=max(3, min(20, len(train_df) // 18)),
         subsample=0.85,
         colsample_bytree=0.85,
-        reg_alpha=0.5,
-        reg_lambda=1.0,
+        reg_alpha=1.0 if use_seasonal_anchor else 0.5,
+        reg_lambda=2.0 if use_seasonal_anchor else 1.0,
+        n_jobs=1,
+        deterministic=True,
+        force_col_wise=True,
         random_state=random_state,
         verbose=-1,
     )
-    model.fit(train_df[FEATURE_COLS], train_df["norm_sales"])
+    fit_weights = train_df["series_train_mean"].to_numpy(dtype=float) if use_seasonal_anchor else None
+    model.fit(
+        train_df[FEATURE_COLS],
+        train_df["residual_target"],
+        sample_weight=fit_weights,
+    )
 
-    # Asymmetric Locally-Adaptive Split Conformal calibration (alpha/2 lower tail, alpha/2 upper tail)
-    cal_norm_preds = np.clip(model.predict(cal_df[FEATURE_COLS]), 0.0, None)
+    # Barber et al. (2023) Recency-Weighted Locally-Adaptive Split Conformal calibration
+    cal_norm_preds = np.clip(cal_df["seasonal_anchor"].to_numpy(dtype=float) + model.predict(cal_df[FEATURE_COLS]), 0.0, None)
     cal_y = cal_df["norm_sales"].to_numpy(dtype=float)
     cal_sig = cal_df["local_sigma"].to_numpy(dtype=float)
+    cal_weights = 0.90 ** (cal_end_week - cal_df["week_no"].to_numpy(dtype=float))
 
     lower_scores = (cal_norm_preds - cal_y) / cal_sig
     upper_scores = (cal_y - cal_norm_preds) / cal_sig
-    q_low = _conformal_quantile(lower_scores, 1.0 - alpha / 2.0)
-    q_high = _conformal_quantile(upper_scores, 1.0 - alpha / 2.0)
+    joint_scores = np.maximum(lower_scores, upper_scores)
+    q_low = _weighted_conformal_quantile(lower_scores, cal_weights, 1.0 - alpha / 2.0)
+    q_high = max(
+        _weighted_conformal_quantile(upper_scores, cal_weights, 1.0 - alpha / 2.0),
+        _weighted_conformal_quantile(joint_scores, cal_weights, 1.0 - alpha),
+    )
 
-    # Predict on test window and rescale asymmetric conformal intervals back to dollars
-    test_norm_preds = np.clip(model.predict(test_df[FEATURE_COLS]), 0.0, None)
+    # Predict on test window and rescale asymmetric conformal intervals back to currency
+    test_norm_preds = np.clip(
+        test_df["seasonal_anchor"].to_numpy(dtype=float) + model.predict(test_df[FEATURE_COLS]),
+        0.0,
+        None,
+    )
     test_scales = test_df["series_train_mean"].to_numpy(dtype=float)
     test_sig = test_df["local_sigma"].to_numpy(dtype=float)
     test_preds = test_norm_preds * test_scales
@@ -241,6 +301,61 @@ def run_conformal_early_warning(
     in_interval = (test_df["actual_sales"] >= test_df["lower_bound"]) & (test_df["actual_sales"] <= test_df["upper_bound"])
     cal_lower_miss = float(np.mean(lower_scores > q_low)) if len(lower_scores) > 0 else 0.0
     cal_total_miss = float(np.mean((lower_scores > q_low) | (upper_scores > q_high))) if len(lower_scores) > 0 else 0.0
+
+    # --- 3-Way Early-Warning Ablation Study (Hard BI -20% vs Global Conformal vs Locally-Adaptive Weighted Conformal) ---
+    cal_bi_floor = 0.80 * cal_df["norm_rolling_mean_8"].to_numpy(dtype=float) * cal_df["series_train_mean"].to_numpy(dtype=float)
+    test_bi_floor = 0.80 * test_df["norm_rolling_mean_8"].to_numpy(dtype=float) * test_scales
+    bi_cal_fa = float(np.mean(cal_df["sales_value"].to_numpy(dtype=float) < cal_bi_floor)) if len(cal_df) > 0 else 0.0
+    bi_test_alerts = int(np.sum(test_df["actual_sales"].to_numpy(dtype=float) < test_bi_floor))
+
+    g_low_s = cal_norm_preds - cal_y
+    g_up_s = cal_y - cal_norm_preds
+    gq_low = _conformal_quantile(g_low_s, 1.0 - alpha / 2.0)
+    gq_high = max(_conformal_quantile(g_up_s, 1.0 - alpha / 2.0), _conformal_quantile(np.maximum(g_low_s, g_up_s), 1.0 - alpha))
+    g_lb = np.clip(test_preds - gq_low * test_scales, 0.0, None)
+    g_ub = test_preds + gq_high * test_scales
+    g_cal_fa = float(np.mean(g_low_s > gq_low)) if len(g_low_s) > 0 else 0.0
+    g_in = (test_df["actual_sales"].to_numpy(dtype=float) >= g_lb) & (test_df["actual_sales"].to_numpy(dtype=float) <= g_ub)
+    g_alerts = int(np.sum(test_df["actual_sales"].to_numpy(dtype=float) < g_lb))
+
+    cov_eval_df = test_df[["store_cluster", "department"]].copy()
+    cov_eval_df["adapt_in"] = in_interval.astype(float)
+    cov_eval_df["global_in"] = g_in.astype(float)
+    per_ser = cov_eval_df.groupby(["store_cluster", "department"], as_index=False)[["adapt_in", "global_in"]].mean()
+    adapt_ser_std = float(per_ser["adapt_in"].std(ddof=1)) if len(per_ser) > 1 else 0.0
+    global_ser_std = float(per_ser["global_in"].std(ddof=1)) if len(per_ser) > 1 else 0.0
+
+    adapt_rel_width = float(np.mean((test_df["upper_bound"].to_numpy(dtype=float) - test_df["lower_bound"].to_numpy(dtype=float)) / np.maximum(test_preds, 1.0)))
+    global_rel_width = float(np.mean((g_ub - g_lb) / np.maximum(test_preds, 1.0)))
+
+    ablation_table = pd.DataFrame(
+        [
+            {
+                "method": "Hard BI Threshold (-20%)",
+                "false_alarm_rate": round(bi_cal_fa, 4),
+                "empirical_coverage": 0.0,
+                "series_coverage_std": 0.0,
+                "mean_relative_width": 0.0,
+                "n_alerts": bi_test_alerts,
+            },
+            {
+                "method": "Global Split Conformal",
+                "false_alarm_rate": round(g_cal_fa, 4),
+                "empirical_coverage": round(float(np.mean(g_in)), 4),
+                "series_coverage_std": round(global_ser_std, 4),
+                "mean_relative_width": round(global_rel_width, 4),
+                "n_alerts": g_alerts,
+            },
+            {
+                "method": "Locally-Adaptive Weighted Conformal",
+                "false_alarm_rate": round(cal_lower_miss, 4),
+                "empirical_coverage": round(float(in_interval.mean()), 4),
+                "series_coverage_std": round(adapt_ser_std, 4),
+                "mean_relative_width": round(adapt_rel_width, 4),
+                "n_alerts": int(test_df["is_decline_alert"].sum()),
+            },
+        ]
+    )
 
     # Lead time: weeks from first alert to each alerted series' trough week
     alerted_rows = test_df[test_df["is_decline_alert"]]
@@ -262,6 +377,9 @@ def run_conformal_early_warning(
         "naive_smape": round(_smape(test_df["actual_sales"].to_numpy(), test_df["naive_sales"].to_numpy()), 4),
         "empirical_coverage": round(float(in_interval.mean()), 4),
         "target_coverage": round(1.0 - alpha, 4),
+        "series_coverage_std": round(adapt_ser_std, 4),
+        "global_series_coverage_std": round(global_ser_std, 4),
+        "hard_bi_false_alarm_rate": round(bi_cal_fa, 4),
         "conformal_q_hat": round(q_low, 4),
         "conformal_q_upper": round(q_high, 4),
         "cal_miscoverage_rate": round(cal_total_miss, 4),
@@ -273,7 +391,7 @@ def run_conformal_early_warning(
         "cal_end_week": cal_end_week,
     }
 
-    # SHAP root-cause drivers on normalized-ratio model
+    # SHAP root-cause drivers on normalized-residual model
     shap_target = alerted_rows if not alerted_rows.empty else test_df.head(min(20, len(test_df)))
     driver_rows = []
     if not shap_target.empty:
@@ -327,4 +445,5 @@ def run_conformal_early_warning(
         "predictions": test_df[pred_cols].reset_index(drop=True),
         "metrics": metrics,
         "shap_drivers": shap_drivers,
+        "ablation_table": ablation_table,
     }

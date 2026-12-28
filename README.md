@@ -6,7 +6,7 @@
 [![Live Demo](https://img.shields.io/badge/Live_Web_App-causalshield.streamlit.app-0F766E?style=for-the-badge&logo=streamlit&logoColor=white)](https://causalshield.streamlit.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-1E293B?style=for-the-badge&logo=python&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 [![Causal Stack](https://img.shields.io/badge/Causal_ML-DuckDB_%C2%B7_DoWhy_%C2%B7_EconML_%C2%B7_LightGBM-0D9488?style=for-the-badge)](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng)
-[![Automated Tests](https://img.shields.io/badge/Pytest-58%2F58_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
+[![Automated Tests](https://img.shields.io/badge/Pytest-62%2F62_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 
 **Liên kết nhanh:** [Trải nghiệm Web Live 24/7](https://causalshield.streamlit.app) · [Kiến trúc 4 Tầng](#2-kiến-trúc-hệ-thống-4-tầng-filter-coupled--tam-giác-3-nguồn-dữ-liệu) · [Bản đồ 15 Thuật toán](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng) · [Kết quả Thực nghiệm](#4-trực-quan-hóa-hệ-thống--kết-quả-thực-nghiệm-kiểm-chứng) · [Cài đặt & Chạy nhanh](#6-hướng-dẫn-cài-đặt--chạy-nhanh) · [Slide & Hồ sơ](#7-bộ-slide-thuyết-trình--hồ-sơ-tài-liệu-kỹ-thuật)
 
@@ -24,7 +24,7 @@ Hầu hết doanh nghiệp SME Việt Nam hiện đã có dữ liệu hóa đơn
 
 | Điểm mù trên POS / BI truyền thống | Hệ quả kinh tế thực tế | Cách CausalShield giải quyết |
 |---|---|---|
-| **1. Cảnh báo sụt giảm bằng ngưỡng cứng** (*"giảm 20% thì báo"*) | Ngành hàng biến động mùa vụ bị **báo động giả liên tục**, trong khi ngành hàng thiết yếu giảm 12–15% đã nguy hiểm lại bị bỏ lọt. | **LightGBM chuẩn hóa + Locally-Adaptive Split Conformal 90% + TreeSHAP**: Dải an toàn tự co giãn theo độ nhiễu từng ngành, khóa tỷ lệ báo giả ở **`3,92% ≤ 5,0%`**, phát hiện sớm **`3,2 tuần`** kèm nguyên nhân gốc. |
+| **1. Cảnh báo sụt giảm bằng ngưỡng cứng** (*"giảm 20% thì báo"*) | Ngành hàng biến động mùa vụ bị **báo động giả liên tục** (`14,22%`), trong khi ngành hàng thiết yếu giảm 12–15% đã nguy hiểm lại bị bỏ lọt. | **Seasonal-Residual LightGBM + Weighted Locally-Adaptive Conformal 90% + TreeSHAP**: Đạt **`WAPE 8,06% < Seasonal Naive 8,35%`**, độ phủ **`88,73%`**, khóa báo giả ở **`3,43% ≤ 5,0%`** và phát hiện sớm **`5,0 tuần`**. |
 | **2. Tặng khuyến mãi theo RFM / ML dự báo chi tiêu** | Dồn ngân sách voucher cho nhóm **VIP vốn tự mua (*Sure Things*)** → mất biên lợi nhuận oan, đồng thời bỏ quên nhóm khách nhạy giá thật sự (*Persuadables*). | **Khám phá Đồ thị Nhân quả (`Temporal PC + GES BIC`) + Double ML (`LinearDML`, `CausalForestDML`)**: Khử thiên lệch chọn mẫu trên dữ liệu lịch sử mà **không cần chạy A/B testing tốn kém**. |
 
 Trên **39.609.514 bản ghi** bán lẻ thực tế (*Dunnhumby Complete Journey*, 2.500 hộ gia đình), phép trừ ngang của báo cáo BI thông thường báo hiệu ứng ảo **`+$454,66/hộ`** (do ưu tiên gửi mã cho khách VIP), trong khi tác động nhân quả thật toàn cục (`ATE`) sau khử nhiễu chỉ đạt **`+$7,51/hộ`** — bóc trần **`98,3%` sai lệch chọn mẫu**.
@@ -33,17 +33,17 @@ Trên **39.609.514 bản ghi** bán lẻ thực tế (*Dunnhumby Complete Journe
 
 ## 2. Kiến trúc Hệ thống 4 Tầng *Filter-Coupled* & Tam giác 3 Nguồn Dữ liệu
 
-Hệ thống được thiết kế theo kiến trúc **Decoupled Offline Analytics + Lightweight Interactive Serving**: tách rời hoàn toàn luồng xử lý Big Data / huấn luyện mô hình offline khỏi tầng trình diễn Web đọc bộ nhớ đệm tĩnh (`artifacts/ui_cache/` chỉ **`0,37 MB`**), cho phép xử lý gần 40 triệu dòng dữ liệu trên laptop cá nhân và phản hồi tức thì dưới 50 ms trên Cloud miễn phí không cần GPU.
+Hệ thống được thiết kế theo kiến trúc **Decoupled Offline Analytics + Lightweight Interactive Serving**: tách rời hoàn toàn luồng xử lý Big Data / huấn luyện mô hình offline khỏi tầng trình diễn Web đọc bộ nhớ đệm tĩnh (`artifacts/ui_cache/` chỉ **`0,39 MB`**), cho phép xử lý gần 40 triệu dòng dữ liệu trên laptop cá nhân và phản hồi tức thì dưới 50 ms trên Cloud miễn phí không cần GPU.
 
 ![Kiến trúc 4 Tầng Filter-Coupled và Tam giác 3 Nguồn Dữ liệu Kiểm chứng](docs/assets/02_architecture_4layers.png)
 
 1. **Tầng 1 — Big Data Out-of-Core ETL & Chống rò rỉ (`src/causalshield/etl.py`):**
    - Dùng **DuckDB** quét trực tiếp ~2 GB CSV gốc (**39.609.514 dòng** từ 8 bảng *Dunnhumby*) không tràn RAM.
    - Khóa chặt kỷ luật thời gian: toàn bộ hiệp biến quá khứ `Z` chỉ tính nghiêm ngặt ở `DAY < START_DAY` và `WEEK_NO < start_week`; định nghĩa biến can thiệp `T` theo chuẩn **Intent-to-Treat (`campaign_table`)** thay vì hành vi rút mã dùng (`coupon_redempt`) để loại bỏ thiên lệch tự chọn; bảo toàn 100% cỡ mẫu bằng mã hóa minh bạch `"Unknown"` cho 68% hộ thiếu nhân khẩu học.
-2. **Tầng 2 — Dự báo Chuẩn hóa & Cảnh báo sớm Conformal + SHAP (`src/causalshield/forecasting.py`):**
-   - Điền lưới tuần liên tục (bao gồm tuần doanh số = 0), chia chuẩn thời gian `Train → Calibration → Test`, dự báo bằng **LightGBM** (`sMAPE 19,1% < Seasonal Naive 19,4%`), tính ngưỡng sàn **Locally-Adaptive Split Conformal** (`1 - α = 90%`) và giải thích yếu tố kéo tụt doanh số bằng **TreeSHAP**.
-3. **Tầng 3 — Khám phá Đồ thị DAG, Suy luận Nhân quả & Kinh tế lượng Kệ hàng (`causal_discovery.py`, `causal_core.py`, `hillstrom_bench.py`, `cannibalization.py`):**
-   - Tự động khám phá cấu trúc DAG từ dữ liệu (`34/103` cạnh), ước lượng `ATE / ATT / ATC` & `CATE(x) ≈ ITE` bằng **DoWhy + EconML**, hậu kiểm bằng **5/5 Refutations**, đường cong biến ẩn **Cinelli-Hazlett OVB**, lợi nhuận thực trên tập Holdout độc lập **Hillstrom 64K RCT** và mô hình **Two-Way Fixed Effects (`Store + Week FE`)** bóc tách ăn mòn kệ hàng.
+2. **Tầng 2 — Dự báo Phần dư Mùa vụ & Cảnh báo sớm Conformal Trọng số + SHAP (`src/causalshield/forecasting.py`):**
+   - Loại bỏ tuần biên không trọn vẹn (`< 7` ngày lịch thực tế), bảo toàn lịch sử `lag_52`, dự báo bằng **Seasonal-Residual L1 LightGBM** (**`WAPE 8,06% < Seasonal Naive 8,35%`**, **`sMAPE 17,28% < Naive 18,57%`**), tính ngưỡng sàn **Recency-Weighted Locally-Adaptive Conformal** (*Barber et al. 2023*, độ phủ thực nghiệm **`88,73%`**, báo giả **`3,43% ≤ 5,0%`** so với ngưỡng cứng BI `14,22%`) và giải thích yếu tố kéo tụt doanh số bằng **TreeSHAP**.
+3. **Tầng 3 — Khám phá Đồ thị DAG, Suy luận Nhân quả Đa Chiến dịch & Kinh tế lượng Kệ hàng (`causal_discovery.py`, `causal_core.py`, `hillstrom_bench.py`, `cannibalization.py`):**
+   - Tự động khám phá cấu trúc DAG từ dữ liệu (`34/103` cạnh), ước lượng `ATE / ATT / ATC` & `CATE(x) ≈ ITE` bằng **DoWhy + EconML**, hậu kiểm bằng **5/5 Refutations**, đường cong biến ẩn **Cinelli-Hazlett OVB**, **Out-of-Fold DR-OPE** với **Propensity-Adaptive `X-Learner`** trên vùng chồng lấn `Crump [0,10; 0,90]` (`Qini +9.005,4`, `Top-30% DR Lift +$78,39 > RFM +$72,69`), lặp lại tổng quát trên **3/3 chiến dịch lịch sử (`Campaign 8 · 13 · 18`)**, ma trận **Ablation 5 Mô hình Nhân quả × 2 Nhánh RCT × 3 Bậc Chi phí kèm Paired Bootstrap 95% CI** trên **Hillstrom 64K RCT** và mô hình **Two-Way Fixed Effects (`Store + Week FE`)** bóc tách ăn mòn kệ hàng.
 4. **Tầng 4 — Quyết định *Filter-Coupled*, Điều phối Công bằng 4/5 & Bản tin A4 (`optimizer.py`, `fairness.py`, `brief_exporter.py`, `sme_adapter.py`):**
    - Nối trực tiếp cụm cửa hàng/ngành hàng bị báo động từ **Tab 1 → Tab 3**, tối ưu phân bổ voucher theo kỳ vọng (`Mean CATE`) hoặc cận dưới bảo thủ (`LCB`), tự động cân bằng hạn ngạch công bằng **Quy tắc 4/5 (`Disparate Impact ≥ 0,80`)**, nạp CSV POS thực tế ở **Tab 5** và xuất **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)**.
 
@@ -57,7 +57,7 @@ Mỗi thuật toán trong **CausalShield** được lựa chọn để giải qu
 
 | Nhóm bài toán | Thuật toán / Kỹ thuật áp dụng | Module mã nguồn | Vị trí UI | Bảo chứng định lượng |
 |---|---|---|---|---|
-| **01. Chuỗi thời gian & Bất thường** | `Normalized LightGBM` · `Locally-Adaptive Split Conformal` · `TreeSHAP` | `src/causalshield/forecasting.py` | **Tab 1** | Báo giả **`3,92% ≤ 5%`** · Phát hiện sớm **`3,2 tuần`** |
+| **01. Chuỗi thời gian & Bất thường** | `Seasonal-Residual L1 LightGBM` · `Recency-Weighted Locally-Adaptive Conformal` · `TreeSHAP` | `src/causalshield/forecasting.py` | **Tab 1** | `WAPE` **`8,06% < 8,35%`** · Báo giả **`3,43% ≤ 5%`** · Sớm **`5,0 tuần`** |
 | **02. Khám phá Đồ thị Nhân quả** | `Time Asymmetry (Z→T→Y)` · `GES (Occam BIC)` · `PC Fisher-z` *(chủ động bác bỏ `LiNGAM` tuyến tính)* | `src/causalshield/causal_discovery.py` | **Tab 2** | Tinh gọn **`34 / 103` cạnh** (`ΔBIC -3356,7`) · 3 *True Confounders* |
 | **03. Khử nhiễu & Hiệu ứng Dị biệt** | `Spline Logit Overlap` · `Hájek IPW` · `Orthogonal LinearDML` · `CausalForestDML` | `src/causalshield/causal_core.py` | **Tab 2 – 3** | `Max SMD` **`1,50 → 0,10`** · Phân rã `ATE · ATT · ATC · ITE` |
 | **04. Hậu kiểm & Kinh tế lượng Kệ** | `5/5 DoWhy OLS + DML Refuters` · `Cinelli-Hazlett Partial-R² OVB` · `Two-Way Fixed Effects (Store+Week FE)` | `causal_core.py` · `hillstrom_bench.py` · `cannibalization.py` | **Tab 2** | **`5/5 PASS`** (`p > 0,45`) · Lãi thực RCT **`+$1.408,81`** · Tách ăn mòn vs *Halo* |
@@ -83,12 +83,14 @@ Thay vì áp đặt đồ thị DAG chủ quan hay dùng mù quáng thuật toá
 
 | Hạng mục Thực nghiệm | Đối chứng / Baseline | Kết quả của CausalShield | Ý nghĩa Khoa học & Quản trị |
 |---|---|---|---|
-| **1. Tích hợp Big Data & UI Cache** | `39.609.514` dòng CSV gốc (~2 GB) | Nén còn **`0,37 MB`** Parquet/JSON | Phản hồi `< 50 ms` trên Cloud 1 GB RAM, 0 live-training lag |
-| **2. Khôi phục ATE trên Hillstrom RCT** | Đáp án thật Holdout `+$0,8875` (`Naive +$1,1294`) | `LinearDML` **`+$0,8783`** (sai số `$0,0092`) | Khử sạch **`96,2%`** thiên lệch chọn mẫu trên tập đối chứng độc lập |
-| **3. Lãi ròng Thực tế Holdout RCT (`Y(1)-Y(0)`)** | Top 20% Ngân sách: `RFM +$1.304` · `ML +$825` | **`+$1.408,81`** (**ROI thực tế `220,42%`**) | Đo trực tiếp trên kết quả thực tế RCT (Mốc 50%: **`+$2.998`** vs `RFM +$2.688`) |
-| **4. Kiểm định Phản chứng Kép (5/5 Refuters)** | `Placebo` · `Random Common Cause` · `80% Subset` | **`5 / 5 PASSED`** (`p-value > 0,45`) | Vượt qua đồng thời trên cả `DoWhy OLS` lẫn `Orthogonal LinearDML` |
-| **5. Tự ăn thịt Kệ hàng (`Two-Way Fixed Effects`)** | Hồi quy gộp chưa khử `Store FE + Week FE` | Ăn mòn chéo trung bình **`35,0%`** | Bánh mì (`82,1%`) & Phô mai (`81,9%`) tự ăn thịt nặng; Sữa tươi lan tỏa **Halo `+$13,13`** |
-| **6. Điều phối Công bằng Quy tắc 4/5 (`DI ≥ 0,80`)** | Tối ưu thường bị `WARN` (`Min DI = 0,383`) | Chuyển toàn bộ **`WARN → PASS`** (`Min DI ≥ 0,802`) | *Price of Fairness* chỉ **`$14,12`** (**`1,02%`** lãi tối đa), giữ nguyên lãi **`+$1.376,60`** |
+| **1. Tích hợp Big Data & UI Cache** | `39.609.514` dòng CSV gốc (~2 GB) | Nén còn **`0,39 MB`** Parquet/JSON | Phản hồi `< 50 ms` trên Cloud 1 GB RAM, 0 live-training lag |
+| **2. Cảnh báo Sớm Conformal (Ablation 3 bậc)** | Ngưỡng cứng BI `-20%` báo giả **`14,22%`** (`Naive WAPE 8,35%`) | **`WAPE 8,06%`** · Độ phủ **`88,73%`** · Báo giả **`3,43%`** | Giảm `4,1×` báo giả, thu hẹp `27,7%` phương sai độ phủ so với Global Conformal |
+| **3. Khôi phục ATE & Ablation 5 Mô hình RCT** | Holdout `+$0,8875` (`Mens`) & `+$0,4022` (`Womens`) × 3 mức chi phí | `LinearDML` **`+$0,8783`** (`96,2%` khử nhiễu); ở mã `$1,50–$3,00`, **5/5 mô hình nhân quả vượt RFM (`p < 0,05`)** | Paired Bootstrap 95% CI chứng minh ưu thế vượt trội khi chi phí voucher tăng (`+$3.719` đến `+$14.446` so với RFM) |
+| **4. Lãi ròng Thực tế Holdout RCT (`Y(1)-Y(0)`)** | Top 20% Ngân sách: `RFM +$1.304` · `ML +$825` | **`+$1.408,81`** (**ROI thực tế `220,42%`**) | Đo trực tiếp trên kết quả thực tế RCT (Mốc 50%: **`+$2.998`** vs `RFM +$2.688`) |
+| **5. Kiểm chứng Đa Chiến dịch & OOF DR-OPE** | 3 chiến dịch `TypeA` (`Campaign 8 · 13 · 18`) & vùng `Crump [0,10; 0,90]` | Khử **`93,1%–98,3%`** nhiễu VIP; **`ATC > ATT` đạt `3/3 (100%)`**; `OOF DR Qini +9.005,4` | `Propensity-Adaptive X-Learner` đạt `Top-30% DR Lift +$78,39` vượt `RFM +$72,69` |
+| **6. Kiểm định Phản chứng Kép (5/5 Refuters)** | `Placebo` · `Random Common Cause` · `80% Subset` | **`5 / 5 PASSED`** (`p-value > 0,45`) | Vượt qua đồng thời trên cả `DoWhy OLS` lẫn `Orthogonal LinearDML` |
+| **7. Tự ăn thịt Kệ hàng (`Two-Way Fixed Effects`)** | Hồi quy gộp chưa khử `Store FE + Week FE` | Ăn mòn chéo trung bình **`35,0%`** | Bánh mì (`82,1%`) & Phô mai (`81,9%`) tự ăn thịt nặng; Sữa tươi lan tỏa **Halo `+$13,13`** |
+| **8. Điều phối Công bằng Quy tắc 4/5 (`DI ≥ 0,80`)** | Tối ưu thường bị `WARN` (`Min DI = 0,383`) | Chuyển toàn bộ **`WARN → PASS`** (`Min DI ≥ 0,802`) | *Price of Fairness* chỉ **`$14,12`** (**`1,02%`** lãi tối đa), giữ nguyên lãi **`+$1.376,60`** |
 
 ---
 
@@ -127,7 +129,7 @@ Causal-Shield/
 ├── requirements.txt                   # Danh sách thư viện Python 3.12 tương thích Streamlit Community Cloud
 │
 ├── app/
-│   └── streamlit_app.py               # Giao diện Web Clean Light Editorial 5 Tab (đọc cache 0,37 MB tức thì)
+│   └── streamlit_app.py               # Giao diện Web Clean Light Editorial 5 Tab (đọc cache 0,39 MB tức thì)
 │
 ├── src/causalshield/                  # Lõi Khoa học Dữ liệu, Nhân quả & Kinh tế lượng (14 modules)
 │   ├── config.py                      # Cấu hình tham số chiến dịch, mức ý nghĩa Conformal α, biên lãi & chi phí
@@ -145,10 +147,10 @@ Causal-Shield/
 │   ├── ui_theme.py                    # Hệ thống thiết kế Clean Light Editorial & bảng màu đồ thị Plotly
 │   └── cache_builder.py               # Điều phối toàn tuyến Tầng 1 -> 4 & đóng gói artifacts/ui_cache/
 │
-├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,37 MB) để chạy Web ngay lập tức
+├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,39 MB) để chạy Web ngay lập tức
 ├── data/sample_real_uci_sme/          # Cặp CSV hóa đơn bán lẻ SME thực tế trích từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # CLI tải dữ liệu (fetch_datasets.py) & chạy full pipeline (run_pipeline.py)
-├── tests/                             # Bộ 58 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
+├── tests/                             # Bộ 62 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
     ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
@@ -166,7 +168,7 @@ Causal-Shield/
 
 ### Cách 1 — Chạy ngay lập tức từ UI Cache đóng gói sẵn (`30 giây`, không cần tải 2 GB dữ liệu thô)
 
-Kho mã nguồn đã đóng gói sẵn bộ nhớ đệm chuẩn xác thực từ 39,61 triệu bản ghi trong `artifacts/ui_cache/` (`0,37 MB`) cùng bộ hóa đơn SME thật trong `data/sample_real_uci_sme/`. Thành viên nhóm và Quý Giám khảo có thể khởi chạy ứng dụng ngay:
+Kho mã nguồn đã đóng gói sẵn bộ nhớ đệm chuẩn xác thực từ 39,61 triệu bản ghi trong `artifacts/ui_cache/` (`0,39 MB`) cùng bộ hóa đơn SME thật trong `data/sample_real_uci_sme/`. Thành viên nhóm và Quý Giám khảo có thể khởi chạy ứng dụng ngay:
 
 ```powershell
 # 1. Clone kho mã nguồn và đi vào thư mục dự án
@@ -178,7 +180,7 @@ python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\.venv\Scripts\pip.exe install -e .
 
-# 3. Chạy kiểm chứng toàn bộ 58/58 bài kiểm thử tự động
+# 3. Chạy kiểm chứng toàn bộ 62/62 bài kiểm thử tự động
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
 # 4. Khởi chạy Web Dashboard 5 Tab tại http://localhost:8501

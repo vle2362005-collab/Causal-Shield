@@ -26,7 +26,7 @@
 ### 2. ĐÓNG GÓP KỸ THUẬT: KIẾN TRÚC, THUẬT TOÁN & KẾT QUẢ (0:55 – 2:35 · 100 giây)
 
 **[0:55 – 1:20 | Slide 3 — Kiến trúc 4 Tầng Filter-Coupled]** *(25 giây)*
-> *(Slide 3)* Hệ thống gồm **4 tầng** tách rời xử lý offline và trình diễn trên **Tam giác 3 nguồn dữ liệu**: 39,6 triệu bản ghi Dunnhumby, 64.000 khách Hillstrom RCT, và CSV KiotViet / hóa đơn thật `UCI Online Retail`. **DuckDB** quét out-of-core ~2 GB CSV chống rò rỉ thời gian, nối **Filter-Coupled** từ cảnh báo sang tối ưu, nén Cache còn **0,37 MB** và vượt qua **55/55 bài kiểm thử**.
+> *(Slide 3)* Hệ thống gồm **4 tầng** tách rời xử lý offline và trình diễn trên **Tam giác 3 nguồn dữ liệu**: 39,6 triệu bản ghi Dunnhumby, 64.000 khách Hillstrom RCT, và CSV KiotViet / hóa đơn thật `UCI Online Retail`. **DuckDB** quét out-of-core ~2 GB CSV chống rò rỉ thời gian, nối **Filter-Coupled** từ cảnh báo sang tối ưu, nén Cache còn **0,39 MB** và vượt qua **62/62 bài kiểm thử**.
 
 **[1:20 – 1:48 | Slide 4 — Bản đồ 15 Thuật toán Khoa học Dữ liệu]** *(28 giây)*
 > *(Slide 4)* Đây là **Bản đồ 15 thuật toán** gắn đúng vào từng vị trí:
@@ -49,7 +49,7 @@
 **[2:35 – 2:55 | Tab 1 — Cảnh báo sớm & Nút nối Filter-Coupled]** *(20 giây)*
 - **Thao tác:** Chỉ 3 thẻ trên cùng → trỏ dấu `X` đỏ trên đồ thị Conformal (`CLUSTER_1 | FLORAL`) + SHAP → **Bấm nút xanh `Mở Tab 3 tối ưu`**.
 - **Lời nói:**
-  > Ở **Tab 1**, dải Conformal 90% khoanh đỏ cụm sụt giảm `CLUSTER_1 | FLORAL` với báo giả chỉ **3,92%** kèm SHAP chỉ nguyên nhân. Bấm **Mở Tab 3 tối ưu**, bộ lọc đồng bộ thẳng sang Tab 3 để giải cứu cụm này.
+  > Ở **Tab 1**, dải Conformal trọng số 90% (`WAPE 8,06% < Naive 8,35%`, độ phủ `88,73%`) khoanh đỏ cụm sụt giảm với báo giả chỉ **3,43%** kèm SHAP chỉ nguyên nhân. Bấm **Mở Tab 3 tối ưu**, bộ lọc đồng bộ thẳng sang Tab 3 để giải cứu cụm này.
 
 **[2:55 – 3:22 | Tab 2 — Phòng thí nghiệm Nhân quả, OVB & Tự ăn thịt Kệ]** *(27 giây)*
 - **Thao tác:** Bấm **Tab 2** → trỏ **Đồ thị DAG (`34/103 cạnh`)** → cuộn qua **Dải `ATE · ATT · ATC`**, **Bảng `5/5 Refutations`**, biểu đồ **`Cinelli-Hazlett OVB` & `Two-Way Fixed Effects`**, chốt ở **Bảng Lãi thực Holdout Hillstrom (`+$1.408,81`)**.
@@ -82,8 +82,8 @@
   > *"Hai con số này phản ánh cùng một sự thật thống kê mà hệ thống đã công khai minh bạch bằng khoảng tin cậy 95% `[-$50.49, +$65.52]` ngay trên thẻ ATE: **tác động trung bình toàn cục (`ATE`) trên toàn bộ 2.500 hộ là nhỏ và không khác 0 có ý nghĩa thống kê**, vì hơn 70% khách hàng là VIP tự mua hoặc không phản hồi làm loãng trung bình. Chính vì phát đại trà toàn tệp là mong manh và dễ lỗ, CausalShield **tuyệt đối không ra quyết định dựa trên ATE toàn cục**, mà lọc riêng phân khúc dị biệt **Persuadables** có CATE cao vượt ngưỡng hòa vốn, đồng thời trang bị chế độ **Thận trọng LCB** ở Tab 3 chỉ chọn 48 hộ có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn (đẩy ROI lên `76,9%`)."*
 
 ### 2. Câu hỏi 2 — Trên bảng Hillstrom RCT ở Tab 2, vì sao ở mức 30% ngân sách `RFM (+$1.972)` nhỉnh hơn `CausalShield (+$1.908)`?
-- **Giải trình Thực nghiệm:**
-  > *"Nhóm công khai đầy đủ cả 3 mốc 20%, 30%, 50% không lược bỏ bất kỳ dòng nào. Trong bộ Hillstrom đặc thù (chi phí gửi email rất rẻ `$0.15`, không có hiện tượng mất biên lãi nặng trên VIP như voucher giảm tiền mặt ở siêu thị), biến lịch sử chi tiêu (`RFM`) trùng khớp mạnh với nhóm phản hồi ở vùng giữa 30%. Tuy nhiên khi ngân sách bị siết chặt ở **Top 20%** (`+$1.409` vs `+$1.304`) hoặc mở rộng **50%** (`+$2.998` vs `+$2.688`), CausalShield đều vượt RFM và **vượt xa PredictiveML ở mọi mức ngân sách** (`Qini +1.161` vs `-739`). Còn sang bài toán bán lẻ có chi phí voucher tiền mặt lớn (Dunnhumby `$5` hay SME `40.000 đ`), RFM lập tức lỗ sâu vì phát mã cho VIP tự mua."*
+- **Giải trình Thực nghiệm & Ma trận Ablation 5 Mô hình × 2 Nhánh × 3 Chi phí (Paired Bootstrap 95% CI):**
+  > *"Nhóm công khai đầy đủ cả 3 mốc 20%, 30%, 50% cùng **Ma trận Ablation 42 kịch bản (`5 Mô hình Nhân quả × 2 Nhánh Mens/Womens × 3 Bậc Chi phí $0.15 · $1.50 · $3.00` kèm Paired Bootstrap 95% CI & p-value)** ngay trên Tab 2. Ở chi phí gửi email siêu rẻ `$0.15`, tặng nhầm VIP tự mua gần như không tốn vốn nên khoảng tin cậy 95% của các mô hình nhân quả và RFM giao nhau (`p ≥ 0.34`, không có khác biệt ý nghĩa thống kê); riêng ở ngân sách hẹp **Top 20%** (`+$1.409` vs `+$1.304`) hoặc **50%** (`+$2.998` vs `+$2.688`), CausalShield vẫn nhỉnh hơn RFM và bỏ xa PredictiveML (`Qini +1.161` vs `-739`). Đặc biệt, ngay khi chi phí mã tiến tới ngưỡng bán lẻ thực tế **SMS/ZNS Mini-Coupon (`$1.50`)** hoặc **Voucher tiền mặt (`$3.00`)**, RFM lập tức lỗ sâu từ `-$4.951` đến `-$14.446`, trong khi **cả 5 mô hình nhân quả (`T-Learner, X-Learner, DR-Learner, LinearDML, CausalForestDML`) đều vượt RFM có ý nghĩa thống kê cao (`p < 0.05` đến `p < 0.001`) trên cả 2 nhánh Mens và Womens** (vượt từ `+$2.327` đến `+$14.446`!). Đồng thời trên Dunnhumby, quy luật `ATC > ATT` và khử `>93%` nhiễu VIP cũng được kiểm chứng lặp lại trên **3/3 (100%) chiến dịch lịch sử (`Campaign 8 · 13 · 18`)** và `Propensity-Adaptive X-Learner OOF DR-OPE` đạt `Qini +9.005,4` (`Top-30% DR Lift +$78,39 > RFM +$72,69`)."*
 
 ### 3. Câu hỏi 3 — Trong bảng `Two-Way Fixed Effects Cannibalization` (Tab 2), vì sao ngành `FRZN MEAT/MEAT DINNERS` có `Direct Lift = -$20.80`?
 - **Giải trình Kinh tế lượng:**
