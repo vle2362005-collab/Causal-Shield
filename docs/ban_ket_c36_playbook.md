@@ -1,77 +1,60 @@
 # ĐỘI C36: CAUSALSHIELD
 
 - **Đội thi:** C36 — Bảng C (Khoa học Dữ liệu), HUTECH IT Got Talent
-- **Bộ Slide đồng bộ 3 định dạng (9 slide chính + 2 slide Phụ lục Q&A = 11 slide):**
+- **Bộ Slide đồng bộ 3 định dạng (7 slide chính chuẩn `3p15s` + 2 slide Phụ lục Q&A = 9 slide):**
   - Bản Web tương tác: `docs/CausalShield-C36-BanKet-Slides.html`
   - Bản PDF Full-HD: `docs/CausalShield-C36-BanKet-Slides.pdf`
   - Bản PowerPoint có sẵn Speaker Notes: `docs/CausalShield-C36-BanKet.pptx`
-- **Chuẩn kiểm soát nhịp độ:** Tổng lời thoại đã gọt gọn đúng **~530 từ** (~3 phút 45 giây nói + ~45 giây thao tác chuyển slide/tab = **về đích chuẩn ở 4 phút 30 giây**, dư 30 giây an toàn, tuyệt đối không bị cắt lời!).
+- **Chuẩn kiểm soát nhịp độ:** **`3 phút 15 giây` Slide (~430 từ)** + **`1 phút 30 giây` Video Demo thao tác Web nói live đè tiếng (4 nhịp · 6 khung khoanh đỏ)** = **về đích chuẩn ở `4 phút 45 giây`**, dư **15 giây** an toàn tuyệt đối!
 
 ---
 
-## PHẦN 1 — KỊCH BẢN NÓI CÔ ĐỌNG CHUẨN TỪNG GIÂY (~530 TỪ · VỀ ĐÍCH 4P30S)
+## PHẦN 1 — KỊCH BẢN NÓI CÔ ĐỌNG CHUẨN TỪNG GIÂY (`3P15S` SLIDE + `1P30S` VIDEO = `4P45S`)
 
-### 1. KỂ CÂU CHUYỆN ĐỀ TÀI (0:00 – 0:55 · 55 giây)
+### 1. NGHIÊN CỨU — BÀI TOÁN, KIẾN TRÚC & THUẬT TOÁN (0:00 – 1:45 · 105 giây)
 
-**[0:00 – 0:15 | Slide 1 — Trang bìa]** *(15 giây)*
+**[0:00 – 0:15 | Slide 1 — Trang bìa]** *(15 giây · ~35 từ)*
 > Kính chào Quý Ban Giám khảo, em đại diện đội **C36** trình bày đề tài **CausalShield** — mảnh ghép trí tuệ nhân quả trên dữ liệu POS sẵn có, giúp doanh nghiệp SME **cảnh báo sớm sụt giảm có bảo chứng** và **tối ưu khuyến mãi sinh lời thật**.
 
-**[0:15 – 0:55 | Slide 2 — 2 Điểm mù đắt giá của SME]** *(40 giây)*
-> *(Slide 2)* Doanh nghiệp SME đều có POS nhưng vấp hai điểm mù tốn kém.
-> **Thứ nhất:** đặt ngưỡng cứng *"giảm 20% mới báo"* khiến hàng mùa vụ báo giả liên tục, còn hàng ổn định lại báo quá muộn.
-> **Thứ hai:** lọc khách bằng **RFM hay ML dự báo chi tiêu** vô tình dồn voucher cho nhóm **VIP vốn tự mua (Sure Things)** gây lỗ biên lãi. Trên 2.500 hộ Dunnhumby, BI trừ ngang báo ảo **+454,66 đô/hộ**, nhưng sau khử nhiễu tác động thật chỉ **+7,51 đô/hộ** — chênh **98,3%**! CausalShield giải quyết ngay trên lịch sử POS mà không cần chạy A/B test.
+**[0:15 – 0:50 | Slide 2 — 2 Điểm mù POS & Ranh giới `Sure Things` vs. `Persuadables`]** *(35 giây · ~85 từ)*
+> Doanh nghiệp SME đều có POS nhưng vướng hai điểm mù đắt giá. **Thứ nhất**, đặt ngưỡng cứng giảm 20% làm hàng mùa vụ báo động giả tới **14,22%**. **Thứ hai**, lọc khách bằng **RFM hay ML dự báo** chỉ tìm người có mức chi tiêu nền $Y(0)$ cao — nhóm **Sure Things**. Trên 2.500 hộ Dunnhumby, nhóm này tự mua tới **705 đô** nhưng tặng mã chỉ tăng thêm **3,99 đô** gây lỗ biên lãi; trong khi nhóm **Persuadables** mua thêm tới **23,44 đô — gấp 5,9 lần**. Báo cáo BI trừ ngang ảo giác **+454,66 đô** nhưng hiệu ứng thật chỉ **+7,51 đô** — lệch **98,3%**.
+
+**[0:50 – 1:15 | Slide 3 — Kiến trúc 4 Tầng Filter-Coupled & 3 Nguồn Dữ liệu]** *(25 giây · ~60 từ)*
+> Hệ thống thiết kế theo kiến trúc **4 tầng Filter-Coupled** trên tam giác 3 nguồn dữ liệu: **39,6 triệu** bản ghi Dunnhumby, **64.000** khách Hillstrom RCT và CSV KiotViet / `UCI Online Retail`. **DuckDB** quét out-of-core ~2 GB CSV, khóa chống rò rỉ thời gian, loại tuần biên dưới 7 ngày, chuẩn `Intent-to-Treat`, nén UI Cache chỉ còn **0,39 MB** chạy dưới **50 mili-giây** và vượt trọn **62/62 bài kiểm thử**.
+
+**[1:15 – 1:45 | Slide 4 — Bản đồ 16 Thuật toán & 3 Quyết định Phương pháp]** *(30 giây · ~75 từ)*
+> Về phương pháp luận, nhóm đặt **16 thuật toán** vào đúng 5 cụm bài toán với **3 quyết định nghiên cứu chủ chốt**: dùng **Weighted Conformal Barber 2023** để thích ứng trôi mùa vụ; chủ động **bác bỏ LiNGAM tuyến tính** vì biến nhận mã là nhị phân nên dùng **Temporal PC kết hợp GES BIC** khám phá đồ thị; và dùng **Propensity-Adaptive X-Learner** trên miền chồng lấn **Crump [0,10; 0,90]** để chặn nổ phương sai ở đuôi khách VIP.
 
 ---
 
-### 2. ĐÓNG GÓP KỸ THUẬT: KIẾN TRÚC, THUẬT TOÁN & KẾT QUẢ (0:55 – 2:35 · 100 giây)
+### 2. KIỂM CHỨNG TOÁN HỌC & THỰC NGHIỆM ĐỐI CHỨNG (1:45 – 3:10 · 85 giây)
 
-**[0:55 – 1:20 | Slide 3 — Kiến trúc 4 Tầng Filter-Coupled]** *(25 giây)*
-> *(Slide 3)* Hệ thống gồm **4 tầng** tách rời xử lý offline và trình diễn trên **Tam giác 3 nguồn dữ liệu**: 39,6 triệu bản ghi Dunnhumby, 64.000 khách Hillstrom RCT, và CSV KiotViet / hóa đơn thật `UCI Online Retail`. **DuckDB** quét out-of-core ~2 GB CSV chống rò rỉ thời gian, nối **Filter-Coupled** từ cảnh báo sang tối ưu, nén Cache còn **0,39 MB** và vượt qua **62/62 bài kiểm thử**.
+**[1:45 – 2:30 | Slide 5 — Kiểm chứng Hợp lệ & Ablation Độc lập (Tầng 2 + Hillstrom RCT)]** *(45 giây · ~105 từ)*
+> Chuyển sang **Kiểm chứng toán học và Thực nghiệm độc lập**. Về kiểm chứng: cân bằng đặc trưng kéo `Max SMD` từ **1,50 xuống 0,10**; đạt trọn **5/5 kiểm định phản chứng kép** trên cả OLS lẫn DML; và `LinearDML` khử **96,2% sai lệch** trên **21.307 khách Holdout Hillstrom RCT**.
+> Về thực nghiệm Ablation: ở Tầng 2, `Seasonal-Residual LightGBM` đạt **WAPE 8,06% vượt Naive 8,35%**, độ phủ **88,73%**, giảm **4,1 lần báo giả** xuống **3,43%** và cảnh báo sớm **5 tuần**. Trên ma trận **42 kịch bản Hillstrom** (`5 mô hình × 2 nhánh × 3 mức chi phí` kèm **Paired Bootstrap**), ở mức mã **1,50 đến 3 đô**, cả **5/5 mô hình nhân quả đều vượt RFM có ý nghĩa thống kê rất cao (`p < 0,001`)**, còn mốc 20% đạt lãi thực **+1.409 đô (ROI 220,4%)**.
 
-**[1:20 – 1:48 | Slide 4 — Bản đồ 15 Thuật toán Khoa học Dữ liệu]** *(28 giây)*
-> *(Slide 4)* Đây là **Bản đồ 15 thuật toán** gắn đúng vào từng vị trí:
-> - **Tab 1:** `Normalized LightGBM` + `Locally-Adaptive Split Conformal` + `TreeSHAP` co giãn ngưỡng cảnh báo.
-> - **Tab 2:** Khám phá DAG bằng `Bất đối xứng thời gian`, `GES BIC`, `PC Fisher-z` — chủ động **bác bỏ LiNGAM** do biến khuyến mãi là nhị phân; khử nhiễu bằng `LinearDML` & `CausalForestDML`; hậu kiểm bằng `5/5 Refutations`, độ nhạy biến ẩn `Cinelli-Hazlett OVB`, và `Two-Way Fixed Effects` đo tự ăn thịt kệ hàng.
-> - **Tab 3–5:** Tối ưu cận dưới `LCB`, điều phối công bằng `4/5 Quota Rebalancer` và xuất `Bản tin Hành động A4`.
-
-**[1:48 – 2:15 | Slide 5 — Bảng Kết quả Thực nghiệm Không Vòng vo]** *(27 giây)*
-> *(Slide 5)* Thực nghiệm độc lập chứng minh: trên **21.307 khách Holdout Hillstrom RCT**, mô hình khử **96,2% sai lệch** và đạt **lãi ròng thực tế +1.409 đô (ROI 220,4%)** ở ngân sách 20%, vượt cả RFM và PredictiveML. Đạt **5/5 kiểm định phản chứng**; phát hiện Bánh mì và Phô mai tự ăn thịt trên **80%** còn Sữa tươi lan tỏa **Halo dương**; và cân bằng công bằng chuyển **WARN sang PASS** chỉ đánh đổi **14,12 đô — đúng 1,02% lãi tối đa**.
-
-**[2:15 – 2:35 | Slide 6 — Phát hiện Quản trị ATT vs ATC & Lợi nhuận]** *(20 giây)*
-> *(Slide 6)* Phân rã **Potential Outcomes** chỉ rõ chiến dịch cũ lỗ vì nhóm đã gửi `T=1` chỉ đạt **ATT +4,90 đô** dưới hòa vốn, còn nhóm bị bỏ quên `T=0` có **ATC +11,47 đô — gấp 2,34 lần** và chứa **69,9% khách Persuadables**. Lọc đúng nhóm này đảo chiều sang lãi **+1.391 đô** (chế độ `LCB` đẩy ROI lên **76,9%**), và lãi **+4,30 triệu đồng (ROI +143%)** ở chế độ SME!
+**[2:30 – 3:10 | Slide 6 — Tổng quát hóa 39,6M (`Campaign 8 · 13 · 18`), Kệ hàng & Cầu nối Pilot 80/20]** *(40 giây · ~90 từ)*
+> Về thực nghiệm tổng quát trên 39,6 triệu bản ghi, cả **3/3 chiến dịch độc lập `Campaign 8, 13 và 18`** đều khử trên **93% nhiễu VIP** và nhất quán quy luật **ATC vượt ATT**; riêng Campaign 18 nhóm bị bỏ quên có sức bật gấp **2,34 lần**, giữ **69,9% khách vàng**, cùng `X-Learner OOF DR-OPE Qini +9.005`. Mô hình `Two-Way Fixed Effects` bóc tách ăn mòn kệ **35%**, còn cân bằng Công bằng 4/5 chuyển `WARN` sang `PASS` chỉ tốn **1,02% lãi**. Toàn bộ lợi nhuận hiện là **ước tính ngoại tuyến** (+1.391 đô, `LCB ROI 76,9%`; SME +4,30 triệu đồng) — nên nhóm tích hợp **ngôn ngữ chủ shop dễ hiểu** và nút **Tách 20% Đối chứng Pilot** để thử nhỏ trên cửa hàng thật. Sau đây mời Quý BGK xem **Video 1 phút 30 giây** thao tác trực tiếp trên Web ạ!
 
 ---
 
-### 3. LIVE DEMO TRỰC TIẾP & "BẢN TIN HÀNH ĐỘNG SÁNG THỨ 2" (2:35 – 4:25 · 110 giây)
+### 3. VIDEO DEMO WEB `1 PHÚT 30 GIÂY` — NÓI LIVE ĐÈ TIẾNG & 6 KHUNG KHOANH ĐỎ (3:10 – 4:40 · 90 giây)
 
-*(Lướt Slide 7 nhìn hình Bản tin A4 đúng 3 giây rồi bấm **`Alt + Tab`** sang `http://localhost:8501`!)*
+*(Mẹo dựng Video bằng CapCut / PowerPoint: Quay màn hình `https://causalshield.streamlit.app` hoặc `localhost:8501` không cần thu tiếng, chèn sẵn 6 khung viền đỏ `#DC2626` + nhãn ngắn 3–5 chữ ở đúng 4 nhịp bên dưới; có thể chèn trực tiếp file `.mp4` giữa Slide 6 và Slide 7 trong PowerPoint để bấm `→` phát liền không cần `Alt+Tab`!)*
 
-**[2:35 – 2:55 | Tab 1 — Cảnh báo sớm & Nút nối Filter-Coupled]** *(20 giây)*
-- **Thao tác:** Chỉ 3 thẻ trên cùng → trỏ dấu `X` đỏ trên đồ thị Conformal (`CLUSTER_1 | FLORAL`) + SHAP → **Bấm nút xanh `Mở Tab 3 tối ưu`**.
-- **Lời nói:**
-  > Ở **Tab 1**, dải Conformal trọng số 90% (`WAPE 8,06% < Naive 8,35%`, độ phủ `88,73%`) khoanh đỏ cụm sụt giảm với báo giả chỉ **3,43%** kèm SHAP chỉ nguyên nhân. Bấm **Mở Tab 3 tối ưu**, bộ lọc đồng bộ thẳng sang Tab 3 để giải cứu cụm này.
-
-**[2:55 – 3:22 | Tab 2 — Phòng thí nghiệm Nhân quả, OVB & Tự ăn thịt Kệ]** *(27 giây)*
-- **Thao tác:** Bấm **Tab 2** → trỏ **Đồ thị DAG (`34/103 cạnh`)** → cuộn qua **Dải `ATE · ATT · ATC`**, **Bảng `5/5 Refutations`**, biểu đồ **`Cinelli-Hazlett OVB` & `Two-Way Fixed Effects`**, chốt ở **Bảng Lãi thực Holdout Hillstrom (`+$1.408,81`)**.
-- **Lời nói:**
-  > Sang **Tab 2**, đồ thị khám phá giữ **34/103 cạnh**. Cuộn xuống là dải **ATC gấp 2,34 lần ATT** đồng nhất khoảng tin cậy 95%, trọn **5/5 phản chứng**, đường cong biến ẩn **Cinelli-Hazlett**, biểu đồ **Two-Way Fixed Effects** bóc tách tự ăn thịt nhãn hàng, và bảng **Lãi thực không vòng vo** trên tập Holdout RCT.
-
-**[3:22 – 3:50 | Tab 3 & Tab 4 — Khẩu vị `LCB` & Tích chọn Công bằng `WARN → PASS`]** *(28 giây)*
-- **Thao tác:** Bấm **Tab 3** (đưa bộ lọc về `ALL`) → bấm thử **`Thận trọng (LCB)`** (chỉ ROI `76,9%`) rồi trả về `Mean CATE` → **tích ô `Bật Ràng buộc Công bằng Quy tắc 4/5`** → bấm sang **Tab 4** chỉ ô **`ĐẠT (PASS)`** và **`Price of Fairness: $14,12 (1,02%)`**.
-- **Lời nói:**
-  > Ở **Tab 3**, ngoài mô phỏng 2 kịch bản cá nhân $\hat{Y}_1$ vs $\hat{Y}_0$, chủ shop có thể bật **Thận trọng LCB** đẩy ROI lên **76,9%**, hoặc tích ô **Ràng buộc Công bằng 4/5**: mở **Tab 4** thấy ngay trạng thái nhảy từ **WARN sang ĐẠT (PASS)** trên mọi nhóm tuổi và thu nhập mà chỉ tốn **14,12 đô — 1,02% lợi nhuận**!
-
-**[3:50 – 4:25 | Sidebar → Chế độ SME (VNĐ) & Nút Xuất “Bản tin Hành động Sáng Thứ 2”]** *(35 giây)*
-- **Thao tác:** Ở Sidebar gạt 1 click sang **`Doanh nghiệp SME (VNĐ)`** → mở **Tab 5** → chỉ ô Upload (nhận cột KiotViet có dấu & hóa đơn thật `UCI Online Retail`), nút xuất CSV 75 khách, và **chỉ thẳng vào nút `Tải Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML / In PDF)`**.
-- **Lời nói:**
-  > Cuối cùng, chuyển 1 click sang **SME (VNĐ)** ở **Tab 5**, hệ thống tự nhận diện cả file KiotViet tiếng Việt có dấu lẫn hóa đơn thật `UCI Online Retail` và băm SĐT **SHA-256**. Đặc biệt, ở **cuối Tab 3 và giữa Tab 5** có nút **Tải Bản tin Hành động Sáng Thứ 2**: hệ thống trích trực tiếp số thực từ 4 tầng trên RAM — không dùng LLM bịa số — khóa chống XSS rồi xuất ra **1 trang A4 gồm đúng 3 đầu việc tuần mới** để chủ shop bấm `Ctrl+P` gửi nhóm Zalo giao ban trong 5 giây!
+| Nhịp & Giây | Thao tác quay trên Web | Khung KHOANH ĐỎ trên Video (Chữ nhãn gợi ý) | Lời bạn nói LIVE đè lên Video (~195 từ) |
+|---|---|---|---|
+| **Nhịp 1**<br>`0:00 – 0:20`<br>*(20 giây)* | **Tab 1:** Rê qua 4 thẻ KPI $\rightarrow$ mở nhanh bảng **Ablation 3 Phương pháp** $\rightarrow$ trỏ dấu `X` đỏ + `TreeSHAP` $\rightarrow$ bấm nút xanh **`Mở Tab 3 tối ưu`**. | **Khoanh đỏ #1:** Thẻ `WAPE 8,06%` + `Báo giả 3,43%` + dòng `Locally-Adaptive Weighted` *(Nhãn: "Barber-2023 Conformal: Giảm 4,1× báo giả")*. | *"Ở Tab 1, khung khoanh đỏ cho thấy WAPE giảm còn 8,06% vượt Naive, độ phủ 88,7%, báo giả 3,43% thấp hơn 4,1 lần ngưỡng cứng BI 14,22%. Đồ thị đánh dấu đỏ điểm rơi kèm TreeSHAP chỉ nguyên nhân; bấm Mở Tab 3 tối ưu để chuyển lọc trực tiếp."* |
+| **Nhịp 2**<br>`0:20 – 0:44`<br>*(24 giây)* | **Tab 2:** Lướt **Đồ thị DAG (`34/103`)** $\rightarrow$ dừng ở **Dải `ATE · ATT · ATC`** & **`5/5 Refutations`** $\rightarrow$ cuộn qua **Bảng Đa chiến dịch `8 · 13 · 18`** $\rightarrow$ mở nhanh **Ablation Hillstrom `5×2×3`**. | **Khoanh đỏ #2:** Khung `ATC gấp 2,34× ATT` + bảng `3/3 chiến dịch` + cột `p = 0,0000` *(Nhãn: "3/3 Chiến dịch nhất quán + Bootstrap p < 0,001")*. | *"Sang Tab 2 là đồ thị khám phá 34/103 cạnh. Dưới này khoanh đỏ dải ATC gấp 2,34 lần ATT, trọn 5/5 phản chứng, bảng tổng quát 3/3 chiến dịch Campaign 8, 13, 18 và cột p = 0,0000 chứng minh 5/5 mô hình nhân quả vượt RFM trên Hillstrom RCT."* |
+| **Nhịp 3**<br>`0:44 – 1:06`<br>*(22 giây)* | **Tab 3 $\rightarrow$ Tab 4:** Mở bảng đối chiếu **`Sure Things vs. Persuadables`** $\rightarrow$ trỏ thẻ **“Gửi mã cho khách này có thêm lợi nhuận không?”** $\rightarrow$ bấm **`An toàn cao (LCB)`** + tích **`Công bằng 4/5`** $\rightarrow$ bấm sang **Tab 4**. | **Khoanh đỏ #3 (Tab 3):** Thẻ `Ŷ₁ vs Ŷ₀` + nút `LCB (ROI 76,9%)`.<br>**Khoanh đỏ #4 (Tab 4):** Thẻ `ĐẠT (PASS)` + `1,02%` *(Nhãn: "4/5 Fairness: WARN → PASS")*. | *"Tại Tab 3, bảng đối chiếu tách bạch Sure Things tự mua và Persuadables tăng mua nhờ mã. Chủ shop kiểm tra từng khách theo câu hỏi ‘Gửi mã cho khách này có thêm lợi nhuận không?’, bật An toàn cao LCB đẩy ROI lên 76,9%, rồi tích Công bằng 4/5: sang Tab 4 thấy trạng thái nhảy sang ĐẠT (PASS) chỉ tốn 1,02% lãi."* |
+| **Nhịp 4**<br>`1:06 – 1:30`<br>*(24 giây)* | **Sidebar $\rightarrow$ Tab 5:** Gạt 1 click sang **`Doanh nghiệp SME (VNĐ)`** $\rightarrow$ mở **Tab 5** $\rightarrow$ trỏ ô CSV KiotViet/UCI + KPI **`Lợi nhuận ước tính`** $\rightarrow$ bấm **`Tách sẵn 20% Nhóm Đối chứng Pilot`** + trỏ nút **Bản tin A4**. | **Khoanh đỏ #5:** Khung **Pilot 80/20** (`Nhóm A 80% / Nhóm B 20% · |SMD| < 0,10`).<br>**Khoanh đỏ #6:** Nút **Bản tin A4** *(Nhãn: "Thử nhỏ 80/20 đo tiền thật + Bản tin A4")*. | *"Cuối cùng gạt 1 click sang chế độ SME VNĐ ở Tab 5: nhận trực tiếp CSV KiotViet có dấu và UCI Retail, ghi rõ lợi nhuận ước tính, bấm nút Tách sẵn 20% Nhóm Đối chứng Pilot ra ngay Nhóm A 80% và Nhóm B 20% (|SMD| dưới 0,10) để thử thực địa, cùng nút xuất Bản tin Sáng Thứ 2 gồm 1 trang A4 gọn đẹp ạ!"* |
 
 ---
 
-### 4. CHỐT HẠ (4:25 – 4:35 · 10 giây)
+### 4. CHỐT HẠ (4:40 – 4:45 · 5 giây)
 
-**[4:25 – 4:35 | `Alt + Tab` về Slide 9 — Cảm ơn]** *(10 giây)*
-> Với chi phí chỉ khoảng **10–30 đô/tháng** không cần GPU, CausalShield sẵn sàng vận hành ngay hôm nay. Em xin cảm ơn và kính mời Quý Ban Giám khảo đặt câu hỏi phản biện ạ!
+**[4:40 – 4:45 | Slide 7 — Cảm ơn]** *(5 giây · ~20 từ)*
+> Với chi phí chỉ **10–30 đô/tháng** không cần GPU, CausalShield sẵn sàng vận hành ngay. Em xin cảm ơn và kính mời Quý Ban Giám khảo đặt câu hỏi phản biện ạ! *(Giữ sẵn tab Web Live đang mở trên trình duyệt để BGK yêu cầu kiểm tra thao tác trực tiếp!)*
 
 ---
 

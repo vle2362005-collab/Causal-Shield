@@ -153,7 +153,7 @@ Causal-Shield/
 ├── tests/                             # Bộ 62 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
-    ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
+    ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (7 slide chính 3p15s + 2 Phụ lục Q&A kèm Speaker Notes)
     ├── CausalShield-C36-BanKet-Slides.pdf   # Bản xuất PDF Full-HD của bộ Slide
     ├── CausalShield-C36-BanKet-Slides.html  # Bản Slide HTML5 trình chiếu trực tiếp trên trình duyệt
     ├── CausalShield-MoTaDeTai-v2-CausalDiscovery.docx # Hồ sơ thuyết minh chi tiết đề tài (Word)
@@ -208,7 +208,7 @@ Toàn bộ tài liệu học thuật, hồ sơ thuyết minh và bộ Slide thuy
 
 | Tài liệu | Định dạng | Mô tả nội dung |
 |---|---|---|
-| [**Slide Thuyết trình Chính thức (PowerPoint)**](docs/CausalShield-C36-BanKet.pptx) | `.pptx` | Bộ 11 Slide (9 slide chính + 2 slide Phụ lục Q&A) kèm sẵn *Speaker Notes* từng slide |
+| [**Slide Thuyết trình Chính thức (PowerPoint)**](docs/CausalShield-C36-BanKet.pptx) | `.pptx` | Bộ 9 Slide (7 slide chính chuẩn `3p15s` + 2 slide Phụ lục Q&A) kèm *Speaker Notes* & kịch bản Video `1p30s` |
 | [**Slide Thuyết trình Bản in Full-HD (PDF)**](docs/CausalShield-C36-BanKet-Slides.pdf) | `.pdf` | Bản PDF độ phân giải cao `1920×1080` tương thích mọi thiết bị xem trực tiếp trên GitHub |
 | [**Slide Thuyết trình Tương tác (HTML5)**](docs/CausalShield-C36-BanKet-Slides.html) | `.html` | Bản trình chiếu Web độc lập không phụ thuộc mạng ngoài (điều hướng phím mũi tên) |
 | [**Hồ sơ Thuyết minh Đề tài**](docs/CausalShield-MoTaDeTai-v2-CausalDiscovery.docx) | `.docx` | Báo cáo Word trình bày đầy đủ cơ sở lý thuyết, kiến trúc và thực nghiệm |
