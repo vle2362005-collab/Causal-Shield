@@ -50,7 +50,7 @@ flowchart TD
     B --> D["Tầng 3.0 - 3C: Khám phá DAG (PC + GES BIC)\nEconML LinearDML & CausalForestDML\n5/5 Refutations + Cinelli-Hazlett OVB\nTwo-Way Fixed Effects Cannibalization"]
     C -- "Filter-Coupled:\nCụm CH / Ngành hàng báo động" --> E["Tầng 4: What-If Optimizer (Mean & LCB)\n+ 4/5 Fairness Quota Rebalancer\n+ Bản tin Hành động Sáng Thứ 2 (A4)"]
     D --> E
-    E --> F["UI Cache Gọn (0,37 MB Parquet/JSON)\n-> Streamlit Cloud Dashboard 5 Tab"]
+    E --> F["UI Cache Gọn (0,39 MB Parquet/JSON)\n-> Streamlit Cloud Dashboard 5 Tab"]
     G --> F
 ```
 
@@ -89,9 +89,9 @@ Hệ thống được thiết kế theo mô hình **Decoupled Offline Analytics 
 |---|---|---|
 | **Frontend (Giao diện người dùng)** | **Streamlit `1.68.0`** + **Plotly `7.2.0`** (Web app **5 tab** Clean Light Editorial, đồng bộ `st.session_state` giữa Tab 1 → Tab 5, kết xuất **Bản tin Hành động Sáng Thứ 2 khổ A4**, triển khai 24/7 trên Streamlit Community Cloud). | Giữ Streamlit cho bản SME gọn nhẹ, hoặc bổ sung cổng **Next.js + Tailwind CSS** cho chuỗi bán lẻ đa chi nhánh phân quyền theo vai trò. |
 | **Backend & API / Pipeline Orchestration** | **Python `3.12`** dạng gói module chuẩn (`src/causalshield/` gồm 14 module) + CLI điều phối 1 lệnh (`scripts/run_pipeline.py`, `scripts/fetch_datasets.py`) + bộ nhận diện cột tự động tiếng Việt KiotViet/Sapo & tiếng Anh `UCI Online Retail`. | Tách dịch vụ **FastAPI** (REST API & Webhook nối trực tiếp KiotViet/Sapo/Haravan/Zalo OA) + lịch chạy batch hằng tuần (**APScheduler / Cron**) trong **1 Docker container** (RAM 8–16 GB, không cần GPU). |
-| **Database & Storage (Lưu trữ & OLAP)** | **Embedded Analytical Lakehouse:**<br>• **DuckDB `2.0.1`:** OLAP nhúng xử lý SQL out-of-core trên **39.609.514 dòng CSV** không tràn RAM.<br>• **Apache Parquet (`PyArrow`, nén Snappy):** Đóng gói **UI Cache tĩnh chỉ `0,37 MB`** (`artifacts/ui_cache/`).<br>• **SHA-256 Anonymization:** Băm một chiều mã/SĐT khách hàng ngay cổng nạp CSV. | **DuckDB + Object Storage (S3 / MinIO)** phân tách dữ liệu multi-tenant theo doanh nghiệp, kết hợp **PostgreSQL** lưu nhật ký chiến dịch và lịch sử cảnh báo. |
+| **Database & Storage (Lưu trữ & OLAP)** | **Embedded Analytical Lakehouse:**<br>• **DuckDB `2.0.1`:** OLAP nhúng xử lý SQL out-of-core trên **39.609.514 dòng CSV** không tràn RAM.<br>• **Apache Parquet (`PyArrow`, nén Snappy):** Đóng gói **UI Cache tĩnh chỉ `0,39 MB`** (`artifacts/ui_cache/`).<br>• **SHA-256 Anonymization:** Băm một chiều mã/SĐT khách hàng ngay cổng nạp CSV. | **DuckDB + Object Storage (S3 / MinIO)** phân tách dữ liệu multi-tenant theo doanh nghiệp, kết hợp **PostgreSQL** lưu nhật ký chiến dịch và lịch sử cảnh báo. |
 | **Data Science & Causal ML Engine** | • **Dự báo & Giải thích:** `LightGBM`, `TreeSHAP`, Locally-Adaptive Split Conformal.<br>• **Khám phá & Suy luận Nhân quả:** `Temporal PC + GES BIC`, `DoWhy` + `EconML` (`LinearDML`, `CausalForestDML`), **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**.<br>• **Tối ưu & Công bằng:** `Mean / LCB Policy` + `4/5 Fairness Quota Rebalancer`. | Bổ sung biến công cụ (**Instrumental Variables**) cho các đợt xả hàng tồn kho động và mô hình hóa khuyến mãi đa mức mệnh giá (**Multi-Valued Continuous Treatment**). |
-| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **62/62 bài kiểm thử tự động PASS** bao phủ toàn bộ 4 tầng, Ablation Conformal 3 bậc, Causal Discovery, 5/5 Refutations, Đa chiến dịch `8 · 13 · 18`, Ablation Hillstrom 5 mô hình × 2 nhánh × 3 chi phí Bootstrap CI, Two-Way FE Cannibalization, 4/5 Fairness Rebalancer, chống XSS Bản tin A4 và smoke test 5 tab USD/VNĐ. | Bổ sung GitHub Actions CI/CD chạy tự động bộ 62 bài kiểm thử trên mỗi Pull Request. |
+| **Testing & Quality Assurance** | **Pytest `9.2.0`** + `streamlit.testing.v1.AppTest` — **63/63 bài kiểm thử tự động PASS** bao phủ toàn bộ 4 tầng, tính tất định 100% ETL đa chiến dịch, Ablation Conformal 3 bậc, Causal Discovery, 5/5 Refutations, Đa chiến dịch `8 · 13 · 18`, Ablation Hillstrom 5 mô hình × 2 nhánh × 3 chi phí Bootstrap CI, Two-Way FE Cannibalization, 4/5 Fairness Rebalancer, chống XSS Bản tin A4 và smoke test 5 tab USD/VNĐ. | Bổ sung GitHub Actions CI/CD chạy tự động bộ 63 bài kiểm thử trên mỗi Pull Request. |
 
 ### 4.2. Vì sao chọn **DuckDB + Parquet** thay vì MySQL / PostgreSQL truyền thống?
 - MySQL/PostgreSQL là cơ sở dữ liệu giao dịch theo hàng (**OLTP**): nạp và `JOIN`/`GROUP BY` 36,8 triệu dòng `causal_data.csv` với 2,59 triệu giao dịch rất chậm, nặng ổ cứng và đòi hỏi cài đặt dịch vụ DB riêng.
@@ -109,7 +109,7 @@ causalshield/
 ├── .gitignore                         # Loại trừ .venv/, dữ liệu thô ~2GB và file tạm khỏi Git
 │
 ├── app/                               # [FRONTEND DASHBOARD — 5 TAB]
-│   └── streamlit_app.py               # Giao diện Clean Light Editorial 5 Tab đọc UI cache 0,37 MB tức thì
+│   └── streamlit_app.py               # Giao diện Clean Light Editorial 5 Tab đọc UI cache 0,39 MB tức thì
 │
 ├── src/causalshield/                  # [BACKEND & DATA SCIENCE CORE — 14 MODULES]
 │   ├── __init__.py                    # Khởi tạo package & phiên bản
@@ -126,12 +126,12 @@ causalshield/
 │   ├── brief_exporter.py              # [Tầng 4C] Kết xuất Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML/PDF, chống XSS)
 │   ├── sme_adapter.py                 # Bộ chuyển đổi CSV POS (KiotViet/Sapo & UCI Online Retail) + ẩn danh SHA-256
 │   ├── ui_theme.py                    # Hệ thống thiết kế Clean Light Editorial & Plotly theme đồng nhất
-│   └── cache_builder.py               # Điều phối pipeline end-to-end & đóng gói UI cache Parquet/JSON (0,37 MB)
+│   └── cache_builder.py               # Điều phối pipeline end-to-end & đóng gói UI cache Parquet/JSON (0,39 MB)
 │
-├── artifacts/ui_cache/                # [PRECOMPUTED UI CACHE — 0,37 MB] Chạy Dashboard ngay không cần tải 2GB CSV thô
+├── artifacts/ui_cache/                # [PRECOMPUTED UI CACHE — 0,39 MB] Chạy Dashboard ngay không cần tải 2GB CSV thô
 ├── data/sample_real_uci_sme/          # [DỮ LIỆU HÓA ĐƠN SME THẬT] Cặp CSV trích xuất từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # [CLI VẬN HÀNH OFFLINE] fetch_datasets.py & run_pipeline.py
-├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 62/62 PASS] 11 module pytest bao phủ toàn diện hệ thống
+├── tests/                             # [KIỂM THỬ TỰ ĐỘNG — 63/63 PASS] 11 module pytest bao phủ toàn diện hệ thống
 └── docs/                              # [TÀI LIỆU KỸ THUẬT, SLIDE THUYẾT TRÌNH & ẢNH MINH HỌA]
     ├── assets/                        # Bộ 8 ảnh minh họa HD phục vụ README.md
     ├── CausalShield-C36-BanKet.pptx   # Bộ Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
@@ -153,5 +153,5 @@ causalshield/
 3. **Doanh nghiệp vừa nhạy cảm dữ liệu (On-Premise Docker):** Chạy 1 Docker container nội bộ trên máy chủ 8–16 GB RAM (không cần GPU), dữ liệu không rời khỏi doanh nghiệp.
 
 ### Trạng thái hoàn thiện & Lộ trình mở rộng
-- **Đã hoàn thành & Kiểm chứng 100% (62/62 Test PASS):** Toàn bộ kiến trúc 4 tầng trên **39.609.514 bản ghi Dunnhumby** (`Campaign 8, 13, 18`), **64.000 khách Hillstrom RCT** (lãi thực Holdout không vòng vo & ma trận Ablation 5 mô hình × 2 nhánh × 3 bậc chi phí kèm Paired Bootstrap 95% CI), cặp hóa đơn thật **UCI Online Retail (`DOI: 10.24432/C5BW33`)**, **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**, **4/5 Fairness Quota Rebalancer (`WARN → PASS`)**, **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)** và ứng dụng Web 5 Tab chạy 24/7 tại `https://causalshield.streamlit.app`.
+- **Đã hoàn thành & Kiểm chứng 100% (63/63 Test PASS):** Toàn bộ kiến trúc 4 tầng trên **39.609.514 bản ghi Dunnhumby** (`Campaign 8, 13, 18`), **64.000 khách Hillstrom RCT** (lãi thực Holdout không vòng vo & ma trận Ablation 5 mô hình × 2 nhánh × 3 bậc chi phí kèm Paired Bootstrap 95% CI), cặp hóa đơn thật **UCI Online Retail (`DOI: 10.24432/C5BW33`)**, **5/5 Refutations**, **Cinelli-Hazlett OVB**, **Two-Way Fixed Effects Cannibalization**, **4/5 Fairness Quota Rebalancer (`WARN → PASS`)**, **Bản tin Hành động Sáng Thứ 2 (1 Trang A4)** và ứng dụng Web 5 Tab chạy 24/7 tại `https://causalshield.streamlit.app`.
 - **Định hướng mở rộng sau cuộc thi:** Đóng gói Connector API / Webhook tự động đồng bộ hằng đêm với KiotViet, Sapo, Haravan & Zalo ZNS; mở rộng mô hình biến công cụ (*Instrumental Variables*) cho các đợt thanh lý hàng tồn kho động và tối ưu khuyến mãi đa bậc mệnh giá.

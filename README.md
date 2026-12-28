@@ -6,7 +6,7 @@
 [![Live Demo](https://img.shields.io/badge/Live_Web_App-causalshield.streamlit.app-0F766E?style=for-the-badge&logo=streamlit&logoColor=white)](https://causalshield.streamlit.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-1E293B?style=for-the-badge&logo=python&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 [![Causal Stack](https://img.shields.io/badge/Causal_ML-DuckDB_%C2%B7_DoWhy_%C2%B7_EconML_%C2%B7_LightGBM-0D9488?style=for-the-badge)](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng)
-[![Automated Tests](https://img.shields.io/badge/Pytest-62%2F62_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
+[![Automated Tests](https://img.shields.io/badge/Pytest-63%2F63_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 
 **Liên kết nhanh:** [Trải nghiệm Web Live 24/7](https://causalshield.streamlit.app) · [Kiến trúc 4 Tầng](#2-kiến-trúc-hệ-thống-4-tầng-filter-coupled--tam-giác-3-nguồn-dữ-liệu) · [Bản đồ 15 Thuật toán](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng) · [Kết quả Thực nghiệm](#4-trực-quan-hóa-hệ-thống--kết-quả-thực-nghiệm-kiểm-chứng) · [Cài đặt & Chạy nhanh](#6-hướng-dẫn-cài-đặt--chạy-nhanh) · [Slide & Hồ sơ](#7-bộ-slide-thuyết-trình--hồ-sơ-tài-liệu-kỹ-thuật)
 
@@ -85,9 +85,9 @@ Thay vì áp đặt đồ thị DAG chủ quan hay dùng mù quáng thuật toá
 |---|---|---|---|
 | **1. Tích hợp Big Data & UI Cache** | `39.609.514` dòng CSV gốc (~2 GB) | Nén còn **`0,39 MB`** Parquet/JSON | Phản hồi `< 50 ms` trên Cloud 1 GB RAM, 0 live-training lag |
 | **2. Cảnh báo Sớm Conformal (Ablation 3 bậc)** | Ngưỡng cứng BI `-20%` báo giả **`14,22%`** (`Naive WAPE 8,35%`) | **`WAPE 8,06%`** · Độ phủ **`88,73%`** · Báo giả **`3,43%`** | Giảm `4,1×` báo giả, thu hẹp `27,7%` phương sai độ phủ so với Global Conformal |
-| **3. Khôi phục ATE & Ablation 5 Mô hình RCT** | Holdout `+$0,8875` (`Mens`) & `+$0,4022` (`Womens`) × 3 mức chi phí | `LinearDML` **`+$0,8783`** (`96,2%` khử nhiễu); ở mã `$1,50–$3,00`, **5/5 mô hình nhân quả vượt RFM (`p < 0,05`)** | Paired Bootstrap 95% CI chứng minh ưu thế vượt trội khi chi phí voucher tăng (`+$3.719` đến `+$14.446` so với RFM) |
+| **3. Khôi phục ATE & Ablation 5 Mô hình RCT** | Holdout `+$0,8875` (`Mens`) & `+$0,4022` (`Womens`) × 3 mức chi phí | `LinearDML` **`+$0,8783`** (`96,2%` khử nhiễu); ở mã `$1,50–$3,00`, **`19/20` cặp nhân quả vượt RFM (`p < 0,05`; riêng `$3,00` cả `5/5` đạt `p < 0,001`)** | Paired Bootstrap 95% CI chứng minh ưu thế vượt trội khi chi phí voucher tăng (`+$2.327` đến `+$14.446` so với RFM) |
 | **4. Lãi ròng Thực tế Holdout RCT (`Y(1)-Y(0)`)** | Top 20% Ngân sách: `RFM +$1.304` · `ML +$825` | **`+$1.408,81`** (**ROI thực tế `220,42%`**) | Đo trực tiếp trên kết quả thực tế RCT (Mốc 50%: **`+$2.998`** vs `RFM +$2.688`) |
-| **5. Kiểm chứng Đa Chiến dịch & OOF DR-OPE** | 3 chiến dịch `TypeA` (`Campaign 8 · 13 · 18`) & vùng `Crump [0,10; 0,90]` | Khử **`93,1%–98,3%`** nhiễu VIP; **`ATC > ATT` đạt `3/3 (100%)`**; `OOF DR Qini +9.005,4` | `Propensity-Adaptive X-Learner` đạt `Top-30% DR Lift +$78,39` vượt `RFM +$72,69` |
+| **5. Kiểm chứng Đa Chiến dịch & OOF DR-OPE** | 3 chiến dịch `TypeA` (`Campaign 8 · 13 · 18`) & vùng `Crump [0,10; 0,90]` | Khử **`93,2%–98,3%`** nhiễu VIP; **`ATC > ATT` đạt `3/3 (100%)`**; `OOF DR Qini +9.005,4` | `Propensity-Adaptive X-Learner` đạt `Top-30% DR Lift +$78,39` vượt `RFM +$72,69` |
 | **6. Kiểm định Phản chứng Kép (5/5 Refuters)** | `Placebo` · `Random Common Cause` · `80% Subset` | **`5 / 5 PASSED`** (`p-value > 0,45`) | Vượt qua đồng thời trên cả `DoWhy OLS` lẫn `Orthogonal LinearDML` |
 | **7. Tự ăn thịt Kệ hàng (`Two-Way Fixed Effects`)** | Hồi quy gộp chưa khử `Store FE + Week FE` | Ăn mòn chéo trung bình **`35,0%`** | Bánh mì (`82,1%`) & Phô mai (`81,9%`) tự ăn thịt nặng; Sữa tươi lan tỏa **Halo `+$13,13`** |
 | **8. Điều phối Công bằng Quy tắc 4/5 (`DI ≥ 0,80`)** | Tối ưu thường bị `WARN` (`Min DI = 0,383`) | Chuyển toàn bộ **`WARN → PASS`** (`Min DI ≥ 0,802`) | *Price of Fairness* chỉ **`$14,12`** (**`1,02%`** lãi tối đa), giữ nguyên lãi **`+$1.376,60`** |
@@ -150,7 +150,7 @@ Causal-Shield/
 ├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,39 MB) để chạy Web ngay lập tức
 ├── data/sample_real_uci_sme/          # Cặp CSV hóa đơn bán lẻ SME thực tế trích từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # CLI tải dữ liệu (fetch_datasets.py) & chạy full pipeline (run_pipeline.py)
-├── tests/                             # Bộ 62 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
+├── tests/                             # Bộ 63 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
     ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (7 slide chính 3p15s + 2 Phụ lục Q&A kèm Speaker Notes)
@@ -180,7 +180,7 @@ python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\.venv\Scripts\pip.exe install -e .
 
-# 3. Chạy kiểm chứng toàn bộ 62/62 bài kiểm thử tự động
+# 3. Chạy kiểm chứng toàn bộ 63/63 bài kiểm thử tự động
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
 # 4. Khởi chạy Web Dashboard 5 Tab tại http://localhost:8501

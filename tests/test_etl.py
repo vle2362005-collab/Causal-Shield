@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from causalshield.data_check import validate_dunnhumby_dir
-from causalshield.etl import build_dunnhumby_panels
+from causalshield.etl import build_dunnhumby_multi_campaign_panels, build_dunnhumby_panels
 
 
 def test_validate_dunnhumby_dir_reports_missing_files(tmp_path):
@@ -107,3 +107,18 @@ def test_etl_excludes_launch_week_causal_exposure(mini_dunnhumby_dir, tmp_path):
     hh = pd.read_parquet(out["household_panel"]).set_index("household_key")
     assert hh.loc[2, "pre_display_exposure"] == 0.0
     assert hh.loc[2, "pre_mailer_exposure"] == 0.0
+
+
+def test_etl_multi_campaign_panels_are_sorted_by_household_key_and_deterministic(mini_dunnhumby_dir, tmp_path):
+    res1 = build_dunnhumby_multi_campaign_panels(mini_dunnhumby_dir, campaigns=(18,), n_store_clusters=2)
+    res2 = build_dunnhumby_multi_campaign_panels(mini_dunnhumby_dir, campaigns=(18,), n_store_clusters=2)
+    out_single = build_dunnhumby_panels(mini_dunnhumby_dir, tmp_path, target_campaign=18, n_store_clusters=2)
+    hh_single = pd.read_parquet(out_single["household_panel"])
+
+    assert len(res1) == 1 and len(res2) == 1
+    meta1, df1 = res1[0]
+    _, df2 = res2[0]
+    assert meta1["campaign_id"] == 18
+    assert df1["household_key"].is_monotonic_increasing
+    pd.testing.assert_frame_equal(df1, df2, check_exact=True)
+    pd.testing.assert_frame_equal(df1, hh_single, rtol=1e-12, atol=1e-12)

@@ -102,7 +102,7 @@ def build_dunnhumby_panels(
             """
         )
 
-        # Out-of-core aggregation of ~36.8M-row causal_data to (WEEK_NO, store_cluster, DEPARTMENT)
+        # Out-of-core aggregation of ~36.8M-row causal_data using exact BIGINT counts (100% associative under threads=4)
         con.execute(
             """
             CREATE TEMP TABLE causal_weekly_agg AS
@@ -110,14 +110,19 @@ def build_dunnhumby_panels(
                 c.WEEK_NO AS week_no,
                 COALESCE(sc.store_cluster, 'CLUSTER_1') AS store_cluster,
                 COALESCE(NULLIF(TRIM(p.DEPARTMENT), ''), 'OTHER') AS department,
-                AVG(CASE WHEN TRIM(COALESCE(c.display_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1.0 ELSE 0.0 END) AS display_rate,
-                AVG(CASE WHEN TRIM(COALESCE(c.mailer_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1.0 ELSE 0.0 END) AS mailer_rate
+                CAST(SUM(CASE WHEN TRIM(COALESCE(c.display_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1 ELSE 0 END) AS DOUBLE)
+                    / NULLIF(COUNT(*), 0) AS display_rate,
+                CAST(SUM(CASE WHEN TRIM(COALESCE(c.mailer_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1 ELSE 0 END) AS DOUBLE)
+                    / NULLIF(COUNT(*), 0) AS mailer_rate
             FROM causal c
             LEFT JOIN store_clusters sc ON c.STORE_ID = sc.STORE_ID
             LEFT JOIN prod p ON c.PRODUCT_ID = p.PRODUCT_ID
             GROUP BY 1, 2, 3
             """
         )
+
+        # Lock single-threaded deterministic execution for remaining transaction aggregations
+        con.execute("PRAGMA threads=1")
 
         # Detect whether panel has complete 7-day calendar weeks (excludes truncated boundary weeks like Week 1 & 102 on Dunnhumby)
         wk_day_stats = con.execute(
@@ -377,7 +382,7 @@ def build_dunnhumby_multi_campaign_panels(
             f"FROM read_csv_auto('{p_causal}', types={{'display': 'VARCHAR', 'mailer': 'VARCHAR'}})"
         )
 
-        # Scan 36.8M-row causal_data ONCE by (WEEK_NO, STORE_ID, department) and reuse across campaigns
+        # Scan 36.8M-row causal_data ONCE with exact BIGINT sums (100% associative under threads=4)
         con.execute(
             """
             CREATE TEMP TABLE causal_store_dept_wk AS
@@ -386,13 +391,16 @@ def build_dunnhumby_multi_campaign_panels(
                 c.STORE_ID AS store_id,
                 COALESCE(NULLIF(TRIM(p.DEPARTMENT), ''), 'OTHER') AS department,
                 COUNT(*) AS n_rows,
-                SUM(CASE WHEN TRIM(COALESCE(c.display_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1.0 ELSE 0.0 END) AS disp_sum,
-                SUM(CASE WHEN TRIM(COALESCE(c.mailer_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1.0 ELSE 0.0 END) AS mail_sum
+                SUM(CASE WHEN TRIM(COALESCE(c.display_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1 ELSE 0 END) AS disp_sum,
+                SUM(CASE WHEN TRIM(COALESCE(c.mailer_str, '0')) NOT IN ('0', '', 'null', 'NULL') THEN 1 ELSE 0 END) AS mail_sum
             FROM causal c
             LEFT JOIN prod p ON c.PRODUCT_ID = p.PRODUCT_ID
             GROUP BY 1, 2, 3
             """
         )
+
+        # Lock single-threaded deterministic execution for all per-campaign transaction aggregations
+        con.execute("PRAGMA threads=1")
 
         for camp_id in campaigns:
             row = con.execute(
@@ -426,8 +434,8 @@ def build_dunnhumby_multi_campaign_panels(
                         cw.week_no,
                         COALESCE(sc.store_cluster, 'CLUSTER_1') AS store_cluster,
                         cw.department,
-                        SUM(cw.disp_sum) / NULLIF(SUM(cw.n_rows), 0) AS display_rate,
-                        SUM(cw.mail_sum) / NULLIF(SUM(cw.n_rows), 0) AS mailer_rate
+                        CAST(SUM(cw.disp_sum) AS DOUBLE) / NULLIF(SUM(cw.n_rows), 0) AS display_rate,
+                        CAST(SUM(cw.mail_sum) AS DOUBLE) / NULLIF(SUM(cw.n_rows), 0) AS mailer_rate
                     FROM causal_store_dept_wk cw
                     LEFT JOIN store_clusters_c sc ON cw.store_id = sc.STORE_ID
                     WHERE cw.week_no < {start_week}
