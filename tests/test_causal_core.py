@@ -142,3 +142,38 @@ def test_effects_summary_ate_ci_matches_causal_forest_estimator_ci(synthetic_con
     assert (float(eff["atc_ci_upper"]) - float(eff["atc_ci_lower"])) > 5.0
 
 
+def test_causal_core_locks_single_thread_deterministic_tree_params(synthetic_confounded_hh_panel, monkeypatch):
+    """Ensure CausalForestDML and LGBMRegressor explicitly lock n_jobs=1 & deterministic=True across OS platforms."""
+    import numpy as np
+    import causalshield.causal_core as cc
+    import causalshield.causal_discovery as cd
+
+    cf_n_jobs_seen: list[int | None] = []
+    lgb_flags_seen: list[tuple[int | None, bool | None, bool | None]] = []
+
+    orig_cf = cc.CausalForestDML
+    orig_lgb = cc.lgb.LGBMRegressor
+
+    def spy_cf(*args, **kwargs):
+        cf_n_jobs_seen.append(kwargs.get("n_jobs"))
+        return orig_cf(*args, **kwargs)
+
+    def spy_lgb(*args, **kwargs):
+        lgb_flags_seen.append((kwargs.get("n_jobs"), kwargs.get("deterministic"), kwargs.get("force_col_wise")))
+        return orig_lgb(*args, **kwargs)
+
+    monkeypatch.setattr(cc, "CausalForestDML", spy_cf)
+    monkeypatch.setattr(cd, "CausalForestDML", spy_cf)
+    monkeypatch.setattr(cc.lgb, "LGBMRegressor", spy_lgb)
+
+    r1 = cc.run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+    r2 = cc.run_causal_analysis(synthetic_confounded_hh_panel, random_state=42)
+
+    assert len(cf_n_jobs_seen) >= 1
+    assert all(nj == 1 for nj in cf_n_jobs_seen), f"Expected all CausalForestDML n_jobs=1, got {cf_n_jobs_seen}"
+    assert len(lgb_flags_seen) >= 1
+    assert all(f == (1, True, True) for f in lgb_flags_seen), f"Expected all LGBMRegressor (1, True, True), got {lgb_flags_seen}"
+    np.testing.assert_allclose(r1["household_cate"]["cate"].to_numpy(), r2["household_cate"]["cate"].to_numpy(), rtol=0.0, atol=0.0)
+
+
+

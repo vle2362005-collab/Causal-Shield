@@ -286,8 +286,28 @@ def _cross_fitted_oof_dr_evaluation(
         X_va = X_ov[va_idx]
         min_leaf = max(3, min(15, len(tr_idx) // 20))
 
-        m1 = lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state + fold_idx, verbose=-1)
-        m0 = lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state + fold_idx, verbose=-1)
+        m1 = lgb.LGBMRegressor(
+            n_estimators=80,
+            learning_rate=0.05,
+            num_leaves=15,
+            min_child_samples=min_leaf,
+            n_jobs=1,
+            deterministic=True,
+            force_col_wise=True,
+            random_state=random_state + fold_idx,
+            verbose=-1,
+        )
+        m0 = lgb.LGBMRegressor(
+            n_estimators=80,
+            learning_rate=0.05,
+            num_leaves=15,
+            min_child_samples=min_leaf,
+            n_jobs=1,
+            deterministic=True,
+            force_col_wise=True,
+            random_state=random_state + fold_idx,
+            verbose=-1,
+        )
         if int(np.sum(T_tr == 1)) >= 2:
             m1.fit(X_tr[T_tr == 1], Y_tr[T_tr == 1])
             mu1_oof[va_idx] = m1.predict(X_va)
@@ -308,12 +328,23 @@ def _cross_fitted_oof_dr_evaluation(
             warnings.simplefilter("ignore")
             if use_forest and len(tr_idx) >= 60:
                 dml_fold = CausalForestDML(
-                    model_y=lgb.LGBMRegressor(n_estimators=60, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state + fold_idx, verbose=-1),
+                    model_y=lgb.LGBMRegressor(
+                        n_estimators=60,
+                        learning_rate=0.05,
+                        num_leaves=15,
+                        min_child_samples=min_leaf,
+                        n_jobs=1,
+                        deterministic=True,
+                        force_col_wise=True,
+                        random_state=random_state + fold_idx,
+                        verbose=-1,
+                    ),
                     model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state + fold_idx)),
                     discrete_treatment=True,
                     n_estimators=60,
                     min_samples_leaf=max(5, len(tr_idx) // 35),
                     cv=2,
+                    n_jobs=1,
                     random_state=random_state + fold_idx,
                 )
             else:
@@ -638,8 +669,28 @@ def run_causal_analysis(
     ipw_ate, ipw_lo, ipw_hi = _hajek_ipw_ate(Y_ov, T_ov, e_ov)
 
     min_leaf = max(3, min(15, len(df_ov) // 25))
-    mu1_model = lgb.LGBMRegressor(n_estimators=100, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1)
-    mu0_model = lgb.LGBMRegressor(n_estimators=100, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1)
+    mu1_model = lgb.LGBMRegressor(
+        n_estimators=100,
+        learning_rate=0.05,
+        num_leaves=15,
+        min_child_samples=min_leaf,
+        n_jobs=1,
+        deterministic=True,
+        force_col_wise=True,
+        random_state=random_state,
+        verbose=-1,
+    )
+    mu0_model = lgb.LGBMRegressor(
+        n_estimators=100,
+        learning_rate=0.05,
+        num_leaves=15,
+        min_child_samples=min_leaf,
+        n_jobs=1,
+        deterministic=True,
+        force_col_wise=True,
+        random_state=random_state,
+        verbose=-1,
+    )
     mu1_model.fit(X_ov[T_ov == 1], Y_ov[T_ov == 1])
     mu0_model.fit(X_ov[T_ov == 0], Y_ov[T_ov == 0])
     mu1_all = mu1_model.predict(X_all)
@@ -672,13 +723,24 @@ def run_causal_analysis(
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             cf_dml = CausalForestDML(
-                model_y=lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1),
+                model_y=lgb.LGBMRegressor(
+                    n_estimators=80,
+                    learning_rate=0.05,
+                    num_leaves=15,
+                    min_child_samples=min_leaf,
+                    n_jobs=1,
+                    deterministic=True,
+                    force_col_wise=True,
+                    random_state=random_state,
+                    verbose=-1,
+                ),
                 model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state)),
                 discrete_treatment=True,
                 n_estimators=120,
                 max_depth=4,
                 min_samples_leaf=max(8, len(df_ov) // 25),
                 cv=cv_folds,
+                n_jobs=1,
                 random_state=random_state,
             )
             cf_dml.fit(Y_ov, T_ov, X=X_ov)

@@ -6,7 +6,7 @@
 [![Live Demo](https://img.shields.io/badge/Live_Web_App-causalshield.streamlit.app-0F766E?style=for-the-badge&logo=streamlit&logoColor=white)](https://causalshield.streamlit.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-1E293B?style=for-the-badge&logo=python&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 [![Causal Stack](https://img.shields.io/badge/Causal_ML-DuckDB_%C2%B7_DoWhy_%C2%B7_EconML_%C2%B7_LightGBM-0D9488?style=for-the-badge)](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng)
-[![Automated Tests](https://img.shields.io/badge/Pytest-57%2F57_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
+[![Automated Tests](https://img.shields.io/badge/Pytest-58%2F58_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 
 **Liên kết nhanh:** [Trải nghiệm Web Live 24/7](https://causalshield.streamlit.app) · [Kiến trúc 4 Tầng](#2-kiến-trúc-hệ-thống-4-tầng-filter-coupled--tam-giác-3-nguồn-dữ-liệu) · [Bản đồ 15 Thuật toán](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng) · [Kết quả Thực nghiệm](#4-trực-quan-hóa-hệ-thống--kết-quả-thực-nghiệm-kiểm-chứng) · [Cài đặt & Chạy nhanh](#6-hướng-dẫn-cài-đặt--chạy-nhanh) · [Slide & Hồ sơ](#7-bộ-slide-thuyết-trình--hồ-sơ-tài-liệu-kỹ-thuật)
 
@@ -148,7 +148,7 @@ Causal-Shield/
 ├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,37 MB) để chạy Web ngay lập tức
 ├── data/sample_real_uci_sme/          # Cặp CSV hóa đơn bán lẻ SME thực tế trích từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # CLI tải dữ liệu (fetch_datasets.py) & chạy full pipeline (run_pipeline.py)
-├── tests/                             # Bộ 57 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
+├── tests/                             # Bộ 58 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
     ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
@@ -178,7 +178,7 @@ python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\.venv\Scripts\pip.exe install -e .
 
-# 3. Chạy kiểm chứng toàn bộ 57/57 bài kiểm thử tự động
+# 3. Chạy kiểm chứng toàn bộ 58/58 bài kiểm thử tự động
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
 # 4. Khởi chạy Web Dashboard 5 Tab tại http://localhost:8501
@@ -210,6 +210,7 @@ Toàn bộ tài liệu học thuật, hồ sơ thuyết minh và bộ Slide thuy
 | [**Slide Thuyết trình Bản in Full-HD (PDF)**](docs/CausalShield-C36-BanKet-Slides.pdf) | `.pdf` | Bản PDF độ phân giải cao `1920×1080` tương thích mọi thiết bị xem trực tiếp trên GitHub |
 | [**Slide Thuyết trình Tương tác (HTML5)**](docs/CausalShield-C36-BanKet-Slides.html) | `.html` | Bản trình chiếu Web độc lập không phụ thuộc mạng ngoài (điều hướng phím mũi tên) |
 | [**Hồ sơ Thuyết minh Đề tài**](docs/CausalShield-MoTaDeTai-v2-CausalDiscovery.docx) | `.docx` | Báo cáo Word trình bày đầy đủ cơ sở lý thuyết, kiến trúc và thực nghiệm |
+| [**Tài liệu Trả lời & Giải trình Hội đồng Giám khảo**](docs/CausalShield-C36-TraLoi-BGK.docx) | `.docx` | Tổng hợp bản trả lời ngắn gọn & giải trình kỹ thuật trực tiếp các câu hỏi phản biện của BGK |
 | [**Đặc tả Tổng thể & Kiến trúc Hệ thống**](docs/project_overview.md) | `.md` | Phân tích chi tiết kiến trúc 4 tầng, lựa chọn công nghệ `DuckDB + Parquet` & lộ trình mở rộng |
 | [**Cẩm nang Giải trình Khoa học & Phản biện**](docs/defense_guide.md) | `.md` | Giải thích trực quan phương pháp luận & 12 câu hỏi chuyên sâu về Suy luận Nhân quả |
 | [**Kịch bản Trình bày 5 Phút & Q&A Kỹ thuật**](docs/ban_ket_c36_playbook.md) | `.md` | Phân bổ thời lượng từng giây, kịch bản thao tác Live Demo & giải trình Kinh tế lượng |

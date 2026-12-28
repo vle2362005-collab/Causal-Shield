@@ -399,13 +399,24 @@ def _compute_ate_sensitivity(
         min_leaf = max(3, min(15, len(Y_ov) // 25))
         if use_cf:
             est_full = CausalForestDML(
-                model_y=lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1),
+                model_y=lgb.LGBMRegressor(
+                    n_estimators=80,
+                    learning_rate=0.05,
+                    num_leaves=15,
+                    min_child_samples=min_leaf,
+                    n_jobs=1,
+                    deterministic=True,
+                    force_col_wise=True,
+                    random_state=random_state,
+                    verbose=-1,
+                ),
                 model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state)),
                 discrete_treatment=True,
                 n_estimators=120,
                 max_depth=4,
                 min_samples_leaf=max(8, len(Y_ov) // 25),
                 cv=eff_folds,
+                n_jobs=1,
                 random_state=random_state,
             )
         else:
@@ -426,13 +437,24 @@ def _compute_ate_sensitivity(
         else:
             if use_cf:
                 est_disc = CausalForestDML(
-                    model_y=lgb.LGBMRegressor(n_estimators=80, learning_rate=0.05, num_leaves=15, min_child_samples=min_leaf, random_state=random_state, verbose=-1),
+                    model_y=lgb.LGBMRegressor(
+                        n_estimators=80,
+                        learning_rate=0.05,
+                        num_leaves=15,
+                        min_child_samples=min_leaf,
+                        n_jobs=1,
+                        deterministic=True,
+                        force_col_wise=True,
+                        random_state=random_state,
+                        verbose=-1,
+                    ),
                     model_t=make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=random_state)),
                     discrete_treatment=True,
                     n_estimators=120,
                     max_depth=4,
                     min_samples_leaf=max(8, len(Y_ov) // 25),
                     cv=eff_folds,
+                    n_jobs=1,
                     random_state=random_state,
                 )
             else:
