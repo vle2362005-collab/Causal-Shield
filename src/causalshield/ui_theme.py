@@ -1054,10 +1054,10 @@ def render_inline_term_chips_html(items: list[tuple[str, str]]) -> str:
 def render_quadrant_legend_html() -> str:
     """Render 4 color-matched behavioral quadrant definitions directly under the segment bar chart."""
     quads = [
-        ("Persuadables", QUADRANT_COLORS["Persuadables"], "Chỉ mua thêm nhờ có mã — Tập trung ngân sách tặng voucher."),
-        ("Sure Things", QUADRANT_COLORS["Sure Things"], "Khách VIP vốn tự mua — Không tặng để tránh mất biên lãi."),
-        ("Lost Causes", QUADRANT_COLORS["Lost Causes"], "Không phản hồi khuyến mãi — Bỏ qua để không lãng phí."),
-        ("Sleeping Dogs", QUADRANT_COLORS["Sleeping Dogs"], "Nhạy cảm quảng cáo, giảm mua khi nhận tin — Chặn gửi mã."),
+        ("Persuadables — Chỉ mua thêm nhờ mã", QUADRANT_COLORS["Persuadables"], "Gửi mã cho nhóm này có thêm lợi nhuận — Tập trung ngân sách vào đây."),
+        ("Sure Things — Khách quen vốn tự mua", QUADRANT_COLORS["Sure Things"], "Không tặng mã vẫn tự mua — Đừng phát voucher để giữ biên lãi."),
+        ("Lost Causes — Ít phản hồi khuyến mãi", QUADRANT_COLORS["Lost Causes"], "Gửi mã vẫn khó mua thêm — Bỏ qua để tránh tốn chi phí."),
+        ("Sleeping Dogs — Dễ khó chịu khi gửi tin", QUADRANT_COLORS["Sleeping Dogs"], "Gửi tin quảng cáo dễ làm giảm sức mua — Chặn gửi mã."),
     ]
     cells = []
     for name, color, desc in quads:
@@ -1073,9 +1073,9 @@ def render_quadrant_legend_html() -> str:
 def render_sme_steps_html() -> str:
     """Render minimalist 3-step horizontal workflow for SME CSV self-serve onboarding."""
     steps = [
-        ("01", "Xuất 2 file CSV từ POS", "File Hóa đơn bán hàng (≥ 8 tuần để mở cả Tab 1) và File Danh sách khách đã gửi mã đợt trước."),
-        ("02", "Tự tách Đối chứng T=0 & Ẩn danh", "Khách chưa nhận mã tự làm Nhóm đối chứng khử nhiễu; SĐT được băm 1 chiều SHA-256."),
-        ("03", "Đồng bộ Tab 1–5 & Xuất danh sách", "Xem toàn bộ cảnh báo, đồ thị nhân quả, What-If bằng VNĐ và tải CSV khách nên phát voucher."),
+        ("01", "Xuất 2 file sẵn có từ KiotViet / Sapo", "Chỉ cần File Hóa đơn (Mã khách/SĐT, Ngày mua, Thành tiền) và File Khách đã gửi mã đợt trước — không cần đổi tên cột."),
+        ("02", "Tự so sánh & Bảo mật SĐT (SHA-256)", "Khách chưa nhận mã đợt cũ tự làm nhóm đối chứng so sánh; SĐT được mã hóa 1 chiều SHA-256 ngay trên RAM."),
+        ("03", "Xem ước tính lời/lỗ & Thử nhỏ 80/20", "Trả lời thẳng “gửi mã cho nhóm này có thêm lợi nhuận không”, rồi tách sẵn 20% khách không nhận mã để thử thực địa."),
     ]
     cards = []
     for num, title, desc in steps:
@@ -1179,14 +1179,14 @@ def render_potential_outcomes_card_html(
         '<div class="cs-po-sub">Sức mua tự nhiên của chính khách này nếu doanh nghiệp không phát mã.</div>'
         "</div>"
         '<div class="cs-po-box is-delta">'
-        '<div class="cs-po-kicker">Chênh lệch nhân quả cá nhân · CATE(x) ≈ ITE = Ŷ₁ − Ŷ₀</div>'
+        '<div class="cs-po-kicker">Gửi mã cho khách này có thêm doanh số &amp; lợi nhuận không? · CATE ≈ Ŷ₁ − Ŷ₀</div>'
         f'<div class="cs-po-val">{html.escape(cate_text)}</div>'
-        f'<div class="cs-po-sub">Khoảng tin cậy 90%: <strong>{html.escape(ci_text)}</strong> · Lãi ròng dự kiến: <strong>{html.escape(net_profit_text)}</strong></div>'
+        f'<div class="cs-po-sub">Ước tính lãi ròng thêm: <strong>{html.escape(net_profit_text)}</strong> · Khoảng tin cậy 90%: <strong>{html.escape(ci_text)}</strong></div>'
         "</div>"
         "</div>"
         '<div class="cs-po-foot">'
-        "Bài toán nền tảng của Suy luận Nhân quả: ngoài thực tế ta chỉ quan sát được 1 trong 2 kịch bản trên cùng một khách hàng; "
-        "CausalShield ước lượng CATE(x) = E[Y(1) − Y(0) | X = x] bằng CausalForestDML làm xấp xỉ không thiên lệch cho ITE."
+        "Ước tính trước chiến dịch: ngoài thực tế chỉ quan sát được 1 trong 2 kịch bản trên cùng một khách hàng; "
+        "CausalShield ước lượng sức bật CATE(x) = E[Y(1) − Y(0) | X = x] bằng CausalForestDML để trả lời thẳng câu hỏi gửi mã có tạo thêm lợi nhuận thật hay không."
         "</div>"
         "</div>"
     )

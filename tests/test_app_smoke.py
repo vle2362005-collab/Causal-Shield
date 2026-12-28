@@ -465,6 +465,8 @@ def test_streamlit_renders_tier1_forecast_ablation_multi_campaign_and_hillstrom_
     assert "Ablation 5 Mô hình Nhân quả" in rendered
     assert "ato_overlap_ate" in rendered
     assert "Sure Things — Ŷ₀ cao" in rendered
+    assert "Gửi mã cho nhóm này có thêm lợi nhuận không?" in rendered
+    assert "ước tính ngoại tuyến trước chiến dịch" in rendered
 
 
 

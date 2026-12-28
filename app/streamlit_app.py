@@ -556,29 +556,29 @@ def _render_sme_tab(
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(
-        "Ảo giác BI thường (Naive)",
+        "Báo cáo trừ ngang hay gây ảo giác (Naive)",
         f"{naive_vnd:+,.0f} đ/khách",
-        delta="Bị nhiễu do ưu tiên VIP",
+        delta="Bị nhiễu do ưu tiên VIP tự mua",
         delta_color="off",
-        help="Chênh lệch trừ ngang giữa khách nhận mã và chưa nhận mã — bị thổi phồng vì nhân viên thường gửi mã cho khách VIP sẵn.",
+        help="Chênh lệch trừ ngang giữa khách nhận mã và chưa nhận mã — bị thổi phồng vì nhân viên thường gửi mã cho khách VIP vốn đã mua nhiều.",
     )
     k2.metric(
-        "Tác động Thật (CausalShield)",
+        "Doanh số tăng thêm thật nhờ mã",
         f"{causal_vnd:+,.0f} đ/khách",
         delta="Đã khử nhiễu lịch sử mua",
-        help="Tác động nhân quả thuần túy sau khi cân bằng lịch sử chi tiêu giữa nhóm nhận mã và nhóm đối chứng tự nhiên.",
+        help="Sức mua tăng thêm thuần túy nhờ khuyến mãi sau khi cân bằng lịch sử chi tiêu giữa nhóm nhận mã và nhóm đối chứng tự nhiên.",
     )
     k3.metric(
-        "Lãi ròng Đợt tới (CausalShield)",
+        "Lợi nhuận thêm đợt tới (Ước tính)",
         f"{comp_tbl.loc['CausalShield', 'net_incremental_profit']:+,.0f} đ",
-        delta=f"ROI {comp_tbl.loc['CausalShield', 'roi_pct']:.1f}%",
-        help="Lợi nhuận tăng thêm ròng dự kiến khi chỉ tặng voucher cho nhóm Persuadables sinh lời dương.",
+        delta=f"ROI ước tính {comp_tbl.loc['CausalShield', 'roi_pct']:.1f}%",
+        help="Lợi nhuận tăng thêm ròng ƯỚC TÍNH trước chiến dịch khi chỉ gửi mã cho nhóm khách mua thêm nhờ voucher. Nên bấm Tách 20% Nhóm Đối chứng Pilot bên dưới để thử nhỏ trên 1 cửa hàng thật.",
     )
     k4.metric(
-        "Vượt cách tặng VIP (RFM)",
+        "Lời hơn cách tặng VIP truyền thống (RFM)",
         f"{comp_tbl.loc['CausalShield', 'savings_vs_rfm']:+,.0f} đ",
-        delta=f"RFM: {comp_tbl.loc['RFM', 'net_incremental_profit']:+,.0f} đ",
-        help="Khoản lợi nhuận tiết kiệm và gia tăng thêm so với cách truyền thống chỉ lọc khách VIP theo RFM để tặng mã.",
+        delta=f"Nếu tặng VIP: {comp_tbl.loc['RFM', 'net_incremental_profit']:+,.0f} đ",
+        help="Khoản lợi nhuận ước tính tiết kiệm và gia tăng thêm so với cách truyền thống chỉ lọc khách VIP chi tiêu cao nhất để tặng mã.",
     )
 
     c_left, c_right = st.columns(2)
@@ -658,9 +658,14 @@ def _render_sme_tab(
         if st.button(
             "Tách sẵn 20% Nhóm Đối chứng Pilot",
             key="btn_pilot_split_sme",
-            help="Tự động chia phân tầng ngẫu nhiên danh sách Nên Tặng Voucher thành 80% Nhóm A (Gửi mã) và 20% Nhóm B (Đối chứng giữ lại không gửi) để đo ROI thực địa sau 2–4 tuần.",
+            help="Tự động chia phân tầng ngẫu nhiên danh sách Nên Tặng Voucher thành 80% Nhóm A (Gửi mã) và 20% Nhóm B (Đối chứng giữ lại không gửi) để thử nhỏ trên 1 cửa hàng thật và đo ROI tiền thật sau 2–4 tuần.",
         ):
             st.session_state["show_pilot_split_sme"] = not bool(st.session_state.get("show_pilot_split_sme", False))
+
+    st.caption(
+        "Lưu ý minh bạch: Lợi nhuận hiển thị ở trên là ước tính ngoại tuyến trước chiến dịch. "
+        "Để chốt lãi tiền thật, hãy bấm «Tách sẵn 20% Nhóm Đối chứng Pilot» để chạy thử nhỏ trên 1 cửa hàng thật (80% nhận mã vs. 20% không nhận mã đối chứng) trong 2–4 tuần."
+    )
 
     if st.session_state.get("show_pilot_split_sme", False):
         _render_pilot_holdout_panel(
@@ -677,9 +682,9 @@ def _render_sme_tab(
         "primary_department": st.column_config.TextColumn("Ngành hàng chính"),
         "pre_monetary": st.column_config.NumberColumn("Tổng chi trước KM (pre_monetary)", format="%,.0f đ"),
         "pre_recency_days": st.column_config.NumberColumn("Mua lần cuối cách đây (pre_recency_days)", format="%.0f ngày"),
-        "cate": st.column_config.NumberColumn("Chi tiêu tăng thêm thật (CATE)", format="%+,.0f đ"),
-        "expected_net_profit": st.column_config.NumberColumn("Lãi ròng tăng thêm dự kiến", format="%+,.0f đ"),
-        "uplift_segment": st.column_config.TextColumn("Nhóm hành vi nhân quả"),
+        "cate": st.column_config.NumberColumn("Gửi mã có giúp mua thêm không? (CATE)", format="%+,.0f đ"),
+        "expected_net_profit": st.column_config.NumberColumn("Gửi mã có thêm lợi nhuận không? (Ước tính)", format="%+,.0f đ"),
+        "uplift_segment": st.column_config.TextColumn("Phân nhóm phản hồi mã"),
         "ly_do_khong_gui_ma": st.column_config.TextColumn("Lý do không nên gửi mã"),
     }
 
@@ -687,8 +692,8 @@ def _render_sme_tab(
     with out1:
         st.markdown(
             render_section_header_html(
-                f"Danh sách NÊN TẶNG VOUCHER ({len(rec_df)} khách Persuadables)",
-                "Nhóm khách hàng chỉ mua thêm nhờ có khuyến mãi và tạo lãi ròng dương sau khi trừ chi phí mã.",
+                f"Danh sách NÊN TẶNG VOUCHER ({len(rec_df)} khách — Gửi mã có thêm lợi nhuận)",
+                "Nhóm chỉ mua thêm nhờ có khuyến mãi (Persuadables), ước tính tạo lãi ròng dương sau khi trừ chi phí voucher.",
             ),
             unsafe_allow_html=True,
         )
@@ -703,8 +708,8 @@ def _render_sme_tab(
     with out2:
         st.markdown(
             render_section_header_html(
-                f"Danh sách KHÔNG NÊN TỐN MÃ ({len(avoid_df)} khách Sure Things & Sleeping Dogs)",
-                "Loại bỏ khách VIP tự mua để giữ biên lãi và chặn gửi tin với nhóm phản cảm khuyến mãi.",
+                f"Danh sách KHÔNG NÊN TỐN MÃ ({len(avoid_df)} khách — Quen tự mua hoặc dễ khó chịu)",
+                "Loại bỏ khách quen vốn tự mua (Sure Things) để không mất biên lãi oan và chặn gửi tin với nhóm dễ khó chịu (Sleeping Dogs).",
             ),
             unsafe_allow_html=True,
         )
@@ -961,10 +966,10 @@ def main() -> None:
             "tone": "teal",
         },
         {
-            "label": "Lợi nhuận ròng tối ưu",
+            "label": "Lợi nhuận tăng thêm (Ước tính)",
             "tag": f"ROI {cs_roi_val:.1f}%",
             "value": _fmt_money(cs_profit_val, currency, signed=True),
-            "sub": f"Vượt cách tặng VIP (RFM) {_fmt_money(savings_vs_rfm_val, currency, signed=True)}",
+            "sub": f"Ước tính vượt cách tặng VIP (RFM) {_fmt_money(savings_vs_rfm_val, currency, signed=True)}",
             "tone": "positive" if cs_profit_val >= 0 else "neutral",
         },
     ]
@@ -1707,8 +1712,8 @@ def main() -> None:
     with tab3:
         st.markdown(
             render_section_header_html(
-                "Tối ưu ngân sách khuyến mãi & Giả lập lợi nhuận What-If",
-                "Kéo tham số chi phí voucher, biên lãi gộp và ngân sách để so sánh lợi nhuận ròng của CausalShield với cách tặng VIP truyền thống (RFM).",
+                "Tối ưu ngân sách: Gửi mã cho nhóm này có thêm lợi nhuận không?",
+                "Kéo chi phí voucher, biên lãi gộp và ngân sách để ước tính lợi nhuận tăng thêm so với cách tặng VIP truyền thống (RFM), rồi tách sẵn nhóm đối chứng 80/20 để thử nhỏ thực tế.",
             ),
             unsafe_allow_html=True,
         )
@@ -1814,16 +1819,16 @@ def main() -> None:
         pol1, pol2 = st.columns([1.25, 1.35], vertical_alignment="center")
         with pol1:
             risk_mode = st.radio(
-                "Khẩu vị rủi ro định giá CATE:",
+                "Mức độ an toàn khi chọn khách phát mã:",
                 options=["expected", "conservative"],
                 format_func=lambda m: (
-                    "Tối ưu kỳ vọng (Mean CATE)"
+                    "Cân bằng — Tối ưu lãi ước tính (Mean CATE)"
                     if m == "expected"
-                    else "Thận trọng (LCB Cận dưới khoảng tin cậy)"
+                    else "An toàn cao — Chỉ chọn khách chắc lời (LCB Cận dưới)"
                 ),
                 horizontal=True,
                 key="tab3_risk_mode",
-                help="Chế độ Thận trọng (Lower-Confidence-Bound) trừ đi biên bất định của từng hộ gia đình để chỉ phát mã cho khách có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn.",
+                help="Chế độ An toàn cao (Lower-Confidence-Bound) trừ đi biên bất định của từng khách hàng để chỉ gửi mã cho người có cận dưới khoảng tin cậy vẫn sinh lời chắc chắn.",
             )
         with pol2:
             enforce_fairness = st.checkbox(
@@ -1848,20 +1853,20 @@ def main() -> None:
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric(
-            "Lãi ròng CausalShield",
+            "Lãi ròng tăng thêm (Ước tính)",
             _fmt_money(float(comp.loc["CausalShield", "net_incremental_profit"]), currency, signed=True),
-            delta=f"ROI {comp.loc['CausalShield', 'roi_pct']:.1f}%",
-            help="Chỉ tập trung ngân sách vào nhóm Persuadables có lãi ròng kỳ vọng dương.",
+            delta=f"ROI ước tính {comp.loc['CausalShield', 'roi_pct']:.1f}%",
+            help="Lợi nhuận ròng ƯỚC TÍNH trước chiến dịch khi chỉ gửi mã cho nhóm khách mua thêm nhờ voucher (Persuadables). Khuyến nghị bấm Tách 20% Nhóm Đối chứng Pilot bên dưới để thử trên cửa hàng thật.",
         )
         m2.metric(
-            "Lãi ròng BI / RFM (Tặng VIP)",
+            "Nếu tặng theo VIP cũ (RFM)",
             _fmt_money(float(comp.loc["RFM", "net_incremental_profit"]), currency, signed=True),
-            help="Cách truyền thống ưu tiên tặng khách chi tiêu cao nhất — thường rơi vào nhóm VIP tự mua (Sure Things) gây lỗ biên lãi.",
+            help="Cách truyền thống ưu tiên tặng khách chi tiêu cao nhất — thường rơi vào nhóm khách quen vốn tự mua (Sure Things) gây lỗ biên lãi.",
         )
         m3.metric(
-            "Chênh lệch vượt RFM",
+            "Lợi nhuận vượt cách tặng VIP",
             _fmt_money(float(comp.loc["CausalShield", "savings_vs_rfm"]), currency, signed=True),
-            help="Khoản lợi nhuận ròng tăng thêm so với phương pháp xếp hạng RFM ở cùng mức ngân sách.",
+            help="Khoản lợi nhuận ròng ước tính tăng thêm so với phương pháp xếp hạng VIP truyền thống (RFM) ở cùng mức ngân sách.",
         )
         m4.metric(
             f"Số {unit_label} phát mã / Tập lọc",
@@ -1958,8 +1963,8 @@ def main() -> None:
 
         st.markdown(
             render_section_header_html(
-                "Bộ Mô phỏng 2 Kịch bản Giả định Cá nhân (Potential Outcomes: ITE ≈ CATE)",
-                "Chọn trực tiếp 1 khách hàng từ 4 nhóm hành vi để đối chiếu Kịch bản 1 (Có gửi voucher Ŷ₁) với Kịch bản 2 (Giả định KHÔNG gửi Ŷ₀) và quyết định lãi/lỗ ngay lập tức.",
+                "Kiểm tra từng khách: Gửi mã cho khách này có thêm lợi nhuận không? (Kịch bản 1 vs. 2)",
+                "Chọn trực tiếp 1 khách hàng từ 4 nhóm để đối chiếu Kịch bản 1 (Nếu GỬI voucher Ŷ₁) với Kịch bản 2 (Nếu KHÔNG gửi Ŷ₀) và xem rõ nên tặng hay không.",
             ),
             unsafe_allow_html=True,
         )
@@ -2134,6 +2139,11 @@ def main() -> None:
                 help="Tự động chia phân tầng ngẫu nhiên danh sách khách được chọn thành 80% Nhóm A (Gửi voucher) và 20% Nhóm B (Đối chứng giữ lại không gửi) để kiểm chứng ROI tiền thật trên chuỗi cửa hàng nhỏ.",
             ):
                 st.session_state["show_pilot_split_tab3"] = not bool(st.session_state.get("show_pilot_split_tab3", False))
+
+        st.caption(
+            "Lưu ý minh bạch: Lợi nhuận hiển thị ở trên là ước tính ngoại tuyến trước chiến dịch. "
+            "Bước kiểm chứng tiếp theo là bấm «Tách sẵn 20% Nhóm Đối chứng Pilot» để thử nhỏ với 1 cửa hàng thật (có nhóm không nhận mã đối chứng) rồi đo lãi tiền thật."
+        )
 
         if st.session_state.get("show_pilot_split_tab3", False):
             t3_targets_only = t3_sel[t3_sel["selected"]].reset_index(drop=True)
