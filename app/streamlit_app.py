@@ -995,18 +995,19 @@ def main() -> None:
             st.warning(fc_unavail_msg)
         else:
             c1, c2, c3, c4 = st.columns(4)
+            wape_diff_pp = (float(fc_metrics["lgbm_wape"]) - float(fc_metrics["naive_wape"])) * 100.0
             c1.metric(
                 "Sai số dự báo (LightGBM WAPE)",
-                f"{fc_metrics['lgbm_wape']*100:.1f}%",
-                delta=f"sMAPE {fc_metrics['lgbm_smape']*100:.1f}% vs Naive {fc_metrics['naive_smape']*100:.1f}%",
+                f"{fc_metrics['lgbm_wape']*100:.2f}%",
+                delta=f"{wape_diff_pp:+.2f}% vs Naive ({fc_metrics['naive_wape']*100:.2f}%) · sMAPE {fc_metrics['lgbm_smape']*100:.1f}%",
                 delta_color="inverse",
-                help="WAPE đo sai số tổng doanh số tuyệt đối giữa mô hình LightGBM chuẩn hóa và doanh số thực tế — càng thấp càng chính xác.",
+                help="WAPE đo sai số tổng doanh số tuyệt đối giữa mô hình Seasonal-Residual LightGBM và doanh số thực tế — thấp hơn Seasonal Naive chứng tỏ dự báo chính xác hơn.",
             )
             c2.metric(
                 "Báo động giả (Lower-tail)",
                 f"{fc_metrics['false_alarm_rate']*100:.2f}%",
-                delta="Mục tiêu ≤ 5.0%",
-                help="Tỷ lệ cảnh báo nhầm ở đuôi dưới khi không có sụt giảm thực sự. Bảo chứng toán học Split Conformal giữ mức này dưới 5%.",
+                delta=f"Độ phủ {fc_metrics.get('empirical_coverage', 0.90)*100:.1f}% · Mục tiêu ≤ 5.0%",
+                help="Tỷ lệ cảnh báo nhầm ở đuôi dưới khi không có sụt giảm thực sự. Bảo chứng Weighted Locally-Adaptive Conformal giữ báo giả dưới 5% và độ phủ sát 90%.",
             )
             c3.metric(
                 "Điểm cảnh báo sụt giảm",
@@ -1909,6 +1910,51 @@ def main() -> None:
             style_plotly_fig(fig_seg, height=280, show_legend=False)
             st.plotly_chart(fig_seg, width="stretch", config=PLOTLY_CONFIG)
             st.markdown(render_quadrant_legend_html(), unsafe_allow_html=True)
+
+        with st.expander(
+            "Đối chiếu trực diện: Khách có khả năng mua cao (Sure Things — Ŷ₀ cao) vs. Khách thực sự tăng mua nhờ Voucher (Persuadables — CATE cao)"
+        ):
+            seg_base = opt["selected_households"].copy()
+            if "treated_spend_pred" not in seg_base.columns:
+                seg_base["treated_spend_pred"] = (
+                    (seg_base["baseline_spend_pred"].astype(float) + seg_base["cate"].astype(float))
+                    .clip(lower=0.0)
+                    .round(4)
+                )
+            seg_summary = (
+                seg_base.groupby("uplift_segment", as_index=False)
+                .agg(
+                    n_customers=("cate", "count"),
+                    mean_pre_monetary=("pre_monetary", "mean"),
+                    mean_y0_no_promo=("baseline_spend_pred", "mean"),
+                    mean_y1_with_promo=("treated_spend_pred", "mean"),
+                    mean_cate_uplift=("cate", "mean"),
+                )
+            )
+            seg_summary["mean_net_profit_per_unit"] = seg_summary["mean_cate_uplift"] * margin_rate - campaign_cost
+            seg_rank = {"Persuadables": 0, "Sure Things": 1, "Sleeping Dogs": 2, "Lost Causes": 3}
+            seg_summary["_ord"] = seg_summary["uplift_segment"].map(lambda s: seg_rank.get(str(s), 9))
+            seg_summary = seg_summary.sort_values("_ord").drop(columns=["_ord"]).reset_index(drop=True)
+            money_fmt_seg = "%,.0f đ" if currency == "VND" else "$%,.2f"
+            signed_fmt_seg = "%+,.0f đ" if currency == "VND" else "$%+,.2f"
+            st.dataframe(
+                seg_summary,
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "uplift_segment": st.column_config.TextColumn("Nhóm hành vi nhân quả"),
+                    "n_customers": st.column_config.NumberColumn(f"Số {unit_label}"),
+                    "mean_pre_monetary": st.column_config.NumberColumn("Chi tiêu lịch sử TB (pre_monetary)", format=money_fmt_seg),
+                    "mean_y0_no_promo": st.column_config.NumberColumn("Không gửi mã TB — Ŷ(0)", format=money_fmt_seg),
+                    "mean_y1_with_promo": st.column_config.NumberColumn("Có gửi voucher TB — Ŷ(1)", format=money_fmt_seg),
+                    "mean_cate_uplift": st.column_config.NumberColumn("Sức bật thật CATE = Ŷ(1) − Ŷ(0)", format=signed_fmt_seg),
+                    "mean_net_profit_per_unit": st.column_config.NumberColumn(f"Lãi/Lỗ ròng TB mỗi {unit_label}", format=signed_fmt_seg),
+                },
+            )
+            st.caption(
+                "Khách có khả năng mua cao (Sure Things) có mức chi tiêu nền Ŷ(0) rất lớn ngay cả khi không cần khuyến mãi nên tặng mã gây lỗ biên lãi; "
+                "ngược lại nhóm Persuadables có sức bật nhân quả CATE = Ŷ(1) − Ŷ(0) vượt ngưỡng hòa vốn, tạo ra doanh thu và lợi nhuận ròng tăng thêm thật sự."
+            )
 
         st.markdown(
             render_section_header_html(

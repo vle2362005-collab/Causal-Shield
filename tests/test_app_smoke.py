@@ -464,6 +464,7 @@ def test_streamlit_renders_tier1_forecast_ablation_multi_campaign_and_hillstrom_
     assert "Multi-Campaign Generalization" in rendered
     assert "Ablation 5 Mô hình Nhân quả" in rendered
     assert "ato_overlap_ate" in rendered
+    assert "Sure Things — Ŷ₀ cao" in rendered
 
 
 
