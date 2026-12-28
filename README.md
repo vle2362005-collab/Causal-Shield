@@ -6,7 +6,7 @@
 [![Live Demo](https://img.shields.io/badge/Live_Web_App-causalshield.streamlit.app-0F766E?style=for-the-badge&logo=streamlit&logoColor=white)](https://causalshield.streamlit.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-1E293B?style=for-the-badge&logo=python&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 [![Causal Stack](https://img.shields.io/badge/Causal_ML-DuckDB_%C2%B7_DoWhy_%C2%B7_EconML_%C2%B7_LightGBM-0D9488?style=for-the-badge)](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng)
-[![Automated Tests](https://img.shields.io/badge/Pytest-55%2F55_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
+[![Automated Tests](https://img.shields.io/badge/Pytest-57%2F57_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 
 **Liên kết nhanh:** [Trải nghiệm Web Live 24/7](https://causalshield.streamlit.app) · [Kiến trúc 4 Tầng](#2-kiến-trúc-hệ-thống-4-tầng-filter-coupled--tam-giác-3-nguồn-dữ-liệu) · [Bản đồ 15 Thuật toán](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng) · [Kết quả Thực nghiệm](#4-trực-quan-hóa-hệ-thống--kết-quả-thực-nghiệm-kiểm-chứng) · [Cài đặt & Chạy nhanh](#6-hướng-dẫn-cài-đặt--chạy-nhanh) · [Slide & Hồ sơ](#7-bộ-slide-thuyết-trình--hồ-sơ-tài-liệu-kỹ-thuật)
 
@@ -108,7 +108,7 @@ Phân rã hiệu ứng theo khung **Potential Outcomes (Rubin)** làm sáng tỏ
 Để một chủ cửa hàng hoặc nhân viên Marketing SME vận hành được ngay mà **không cần đội ngũ Data Scientist**, **Tab 5 (`Dữ liệu Doanh nghiệp`)** cung cấp quy trình khép kín trong 5 giây:
 1. **Tự động nhận diện cột song ngữ Việt – Anh:** Đọc trực tiếp file xuất từ **KiotViet / Sapo / Haravan** (kể cả tiêu đề tiếng Việt có dấu) lẫn chuẩn hóa đơn bán lẻ thực tế quốc tế **UCI Online Retail (`CustomerID, InvoiceDate, Quantity × UnitPrice`)** đi kèm sẵn trong thư mục [`data/sample_real_uci_sme/`](data/sample_real_uci_sme/README.md).
 2. **Tự động tách Nhóm đối chứng tự nhiên (`T = 0`) & Băm ẩn danh `SHA-256`:** Khách hàng chưa nhận mã ở đợt cũ trở thành nhóm đối chứng tự nhiên để khử nhiễu; mọi SĐT/mã khách hàng được băm một chiều `SHA-256` ngay trên RAM (0 PII).
-3. **Đồng bộ xuyên suốt Tab 1 → Tab 5 & Xuất Bản tin Hành động Sáng Thứ 2 (1 Trang A4):** Bên cạnh file CSV danh sách khách *Nên Tặng Voucher* và *Cần Loại trừ*, nút **Tải Bản tin Hành động Sáng Thứ 2** (tại cuối Tab 3 & giữa Tab 5) trích xuất trực tiếp số thực từ 4 tầng thuật toán trên RAM (**0% LLM ảo giác**, lọc chống XSS qua `html.escape`) thành 1 trang A4 sắc nét gồm đúng **3 đầu việc tuần mới** để chủ shop bấm `Ctrl + P` gửi nhóm Zalo quản lý chi nhánh.
+3. **Đồng bộ xuyên suốt Tab 1 → Tab 5, Tách sẵn 20% Nhóm Đối chứng Pilot & Xuất Bản tin Sáng Thứ 2 (1 Trang A4):** Bên cạnh file CSV danh sách khách *Nên Tặng Voucher* và *Cần Loại trừ*, cả **Tab 3 và Tab 5** đều tích hợp nút **Tách sẵn 20% Nhóm Đối chứng Pilot** (*Morgan-Rubin Stratified Block Rerandomization* theo `Chi nhánh × Mức chi tiêu cũ`, giữ độ lệch chuẩn hóa `|SMD| < 0,05`) xuất thẳng 2 file **Nhóm A gửi mã (80%)** và **Nhóm B đối chứng giữ lại (20%)** để chuỗi cửa hàng nhỏ đo ROI tiền thật sau 2–4 tuần, cùng nút **Tải Bản tin Hành động Sáng Thứ 2** (0% LLM ảo giác, khóa chống XSS) thành 1 trang A4 gồm đúng **3 đầu việc tuần mới**.
 
 ![Trạm Nạp Dữ liệu CSV POS Doanh nghiệp SME và Tối ưu Ngân sách VNĐ trên Tab 5](docs/assets/07_sme_pos_csv_station.png)
 
@@ -148,7 +148,7 @@ Causal-Shield/
 ├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,37 MB) để chạy Web ngay lập tức
 ├── data/sample_real_uci_sme/          # Cặp CSV hóa đơn bán lẻ SME thực tế trích từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # CLI tải dữ liệu (fetch_datasets.py) & chạy full pipeline (run_pipeline.py)
-├── tests/                             # Bộ 55 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
+├── tests/                             # Bộ 57 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
     ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (11 slide kèm Speaker Notes)
@@ -178,7 +178,7 @@ python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\.venv\Scripts\pip.exe install -e .
 
-# 3. Chạy kiểm chứng toàn bộ 55/55 bài kiểm thử tự động
+# 3. Chạy kiểm chứng toàn bộ 57/57 bài kiểm thử tự động
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
 # 4. Khởi chạy Web Dashboard 5 Tab tại http://localhost:8501

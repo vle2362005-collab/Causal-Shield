@@ -395,6 +395,48 @@ def test_streamlit_renders_phase1_phase2_controls_fairness_rebalance_and_brief_e
     assert "Price of Fairness" in all_md_after or "Chi phí đánh đổi công bằng" in all_md_after
 
 
+def test_streamlit_pilot_20pct_holdout_button_works_in_tab3_and_tab5(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at.exception
+
+    # 1. Click "Tách sẵn 20% Nhóm Đối chứng Pilot" in Tab 3 (Benchmark USD mode)
+    t3_btns = [b for b in at.button if b.key == "btn_pilot_split_tab3"]
+    assert len(t3_btns) == 1
+    assert "Tách sẵn 20% Nhóm Đối chứng Pilot" in t3_btns[0].label
+    at = t3_btns[0].click().run(timeout=45)
+    assert not at.exception
+    assert len(at.info) == 0
+    md_t3 = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert "Nhóm A" in md_t3 and "Nhóm B" in md_t3 and "SMD" in md_t3
+
+    # 2. Activate SME VND mode and click "Tách sẵn 20% Nhóm Đối chứng Pilot" in Tab 5
+    sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btn[0].click().run(timeout=60)
+    assert not at.exception
+
+    t5_btns = [b for b in at.button if b.key == "btn_pilot_split_sme"]
+    assert len(t5_btns) == 1
+    assert "Tách sẵn 20% Nhóm Đối chứng Pilot" in t5_btns[0].label
+    at = t5_btns[0].click().run(timeout=45)
+    assert not at.exception
+    assert len(at.info) == 0
+    md_t5 = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert "80%" in md_t5 and "20%" in md_t5 and "SMD" in md_t5
+
+
+
 
 
 

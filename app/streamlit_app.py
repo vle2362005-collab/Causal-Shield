@@ -65,7 +65,7 @@ from causalshield.causal_core import compute_effects_summary, compute_unobserved
 from causalshield.causal_discovery import discover_temporal_dag
 from causalshield.config import ProjectConfig
 from causalshield.fairness import run_fairness_audit
-from causalshield.optimizer import optimize_promotion_budget
+from causalshield.optimizer import optimize_promotion_budget, split_pilot_holdout
 from causalshield.sme_adapter import (
     SYNTHETIC_SME_BENCHMARK_LABEL,
     generate_sample_sme_csvs,
@@ -368,6 +368,68 @@ def _resolve_sme_inputs_from_session(
     return None, None, "", None
 
 
+def _render_pilot_holdout_panel(
+    targets_df: pd.DataFrame,
+    currency: str,
+    unit_label: str,
+    campaign_cost: float,
+    key_prefix: str,
+) -> None:
+    """Render Clean Light Editorial 80/20 Stratified Pilot Holdout splitter & CSV exports (zero st.info boxes)."""
+    pilot = split_pilot_holdout(
+        targets_df=targets_df,
+        holdout_ratio=0.20,
+        stratify_col="primary_store_cluster",
+        score_col="pre_monetary",
+        campaign_cost=campaign_cost,
+        random_state=42,
+    )
+    treat_df = pilot["treatment_df"]
+    hold_df = pilot["holdout_df"]
+    summ = pilot["summary"]
+
+    if summ["n_total"] < 2:
+        st.caption(f"Tập đang chọn hiện có {summ['n_total']} {unit_label} (cần tối thiểu 2 {unit_label} để tách Nhóm A và Nhóm B).")
+        return
+
+    abs_smd = abs(float(summ["pre_monetary_smd"]))
+    smd_tag = "Đạt chuẩn cân bằng RCT (< 0.10)" if abs_smd < 0.10 else "Đã phân tầng theo Chi nhánh × Mức chi tiêu"
+    mean_t_txt = _fmt_money(float(summ["mean_pre_monetary_treatment"]), currency)
+    mean_h_txt = _fmt_money(float(summ["mean_pre_monetary_holdout"]), currency)
+    saved_txt = _fmt_money(float(summ["pilot_cost_saved"]), currency)
+
+    st.markdown(
+        f'<div class="cs-field-box">'
+        f'<div class="cs-field-box-title">Thiết kế Thử nghiệm Đối chứng Thực địa 2 Nhóm — Stratified 80% / 20% A/B Pilot ({summ["n_total"]} {unit_label})</div>'
+        f'<div class="cs-sec-note">'
+        f'• <b>Nhóm A — Gửi Voucher (80%):</b> <code>{summ["n_treatment"]} {unit_label}</code> (Chi tiêu gốc TB: <code>{mean_t_txt}</code>) &nbsp;|&nbsp; '
+        f'<b>Nhóm B — Đối chứng Giữ lại Không gửi (20%):</b> <code>{summ["n_holdout"]} {unit_label}</code> (Chi tiêu gốc TB: <code>{mean_h_txt}</code> · tiết kiệm ngay <code>{saved_txt}</code> vốn test).<br>'
+        f'• <b>Kiểm định cân bằng tiền thực nghiệm:</b> <code>|SMD| = {abs_smd:.3f}</code> ({smd_tag}). '
+        f'Sau 2–4 tuần chạy trên chuỗi cửa hàng nhỏ, đo trực tiếp <code>Lãi ròng thực địa = (Chi tiêu TB Nhóm A − Chi tiêu TB Nhóm B) × Số {unit_label} Nhóm A × Biên lãi gộp − Chi phí mã Nhóm A</code> trước khi nhân rộng toàn chuỗi.'
+        f"</div></div>",
+        unsafe_allow_html=True,
+    )
+    dl_a, dl_b = st.columns(2)
+    with dl_a:
+        st.download_button(
+            f"Xuất CSV Nhóm A — Gửi Voucher (80% · {summ['n_treatment']} {unit_label})",
+            data=treat_df.to_csv(index=False).encode("utf-8-sig"),
+            file_name=f"pilot_{key_prefix}_nhom_A_gui_voucher_80pct.csv",
+            mime="text/csv",
+            key=f"dl_pilot_a_{key_prefix}",
+            help="Danh sách 80% khách nhận voucher trong đợt Pilot thực địa.",
+        )
+    with dl_b:
+        st.download_button(
+            f"Xuất CSV Nhóm B — Đối chứng Không gửi (20% · {summ['n_holdout']} {unit_label})",
+            data=hold_df.to_csv(index=False).encode("utf-8-sig"),
+            file_name=f"pilot_{key_prefix}_nhom_B_doi_chung_holdout_20pct.csv",
+            mime="text/csv",
+            key=f"dl_pilot_b_{key_prefix}",
+            help="Danh sách 20% khách đối chứng giữ lại KHÔNG gửi voucher để đo chênh lệch doanh số tiền thật sau 2–4 tuần.",
+        )
+
+
 def _render_sme_tab(
     sample_inv: pd.DataFrame,
     sample_camp: pd.DataFrame,
@@ -581,14 +643,32 @@ def _render_sme_tab(
         fairness_status=str(sme_fair_audit["overall_status"]),
         cannibalization_note="Khuyến nghị rà soát chéo giá kệ đối với các mã SKU khuyến mãi sâu cùng ngành hàng.",
     )
-    st.download_button(
-        "Tải Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML / In PDF)",
-        data=sme_brief_html.encode("utf-8"),
-        file_name="ban_tin_hanh_dong_sang_thu_2_sme.html",
-        mime="text/html",
-        key="dl_sme_monday_brief",
-        help="Mở file trên trình duyệt và bấm Ctrl+P để in hoặc xuất PDF 1 trang A4 gửi Quản lý Chi nhánh vào sáng Thứ 2.",
-    )
+    act_s1, act_s2 = st.columns([1.35, 1.0])
+    with act_s1:
+        st.download_button(
+            "Tải Bản tin Hành động Sáng Thứ 2 (1 Trang A4 HTML / In PDF)",
+            data=sme_brief_html.encode("utf-8"),
+            file_name="ban_tin_hanh_dong_sang_thu_2_sme.html",
+            mime="text/html",
+            key="dl_sme_monday_brief",
+            help="Mở file trên trình duyệt và bấm Ctrl+P để in hoặc xuất PDF 1 trang A4 gửi Quản lý Chi nhánh vào sáng Thứ 2.",
+        )
+    with act_s2:
+        if st.button(
+            "Tách sẵn 20% Nhóm Đối chứng Pilot",
+            key="btn_pilot_split_sme",
+            help="Tự động chia phân tầng ngẫu nhiên danh sách Nên Tặng Voucher thành 80% Nhóm A (Gửi mã) và 20% Nhóm B (Đối chứng giữ lại không gửi) để đo ROI thực địa sau 2–4 tuần.",
+        ):
+            st.session_state["show_pilot_split_sme"] = not bool(st.session_state.get("show_pilot_split_sme", False))
+
+    if st.session_state.get("show_pilot_split_sme", False):
+        _render_pilot_holdout_panel(
+            targets_df=rec_df,
+            currency="VND",
+            unit_label="khách",
+            campaign_cost=float(st.session_state.get("sme_voucher_vnd", 40_000)),
+            key_prefix="sme",
+        )
 
     sme_col_cfg = {
         "customer_display_id": st.column_config.TextColumn("Mã khách hàng ẩn danh", help="Mã khách hàng sau khi băm SHA-256."),
@@ -1911,14 +1991,33 @@ def main() -> None:
             ),
             cannibalization_note=t3_cannib_txt,
         )
-        st.download_button(
-            "Tải Bản tin Hành động Sáng Thứ 2 theo kịch bản đang chọn (1 Trang A4 HTML / In PDF)",
-            data=t3_brief_html.encode("utf-8"),
-            file_name="causalshield_monday_action_brief.html",
-            mime="text/html",
-            key="dl_tab3_monday_brief",
-            help="Xuất báo cáo điều hành 1 trang A4 tiếng Việt tổng hợp 3 hành động tuần này (Cảnh báo sớm, Phân bổ Persuadables, Kiểm toán Công bằng).",
-        )
+        act_t1, act_t2 = st.columns([1.35, 1.0])
+        with act_t1:
+            st.download_button(
+                "Tải Bản tin Hành động Sáng Thứ 2 theo kịch bản đang chọn (1 Trang A4 HTML / In PDF)",
+                data=t3_brief_html.encode("utf-8"),
+                file_name="causalshield_monday_action_brief.html",
+                mime="text/html",
+                key="dl_tab3_monday_brief",
+                help="Xuất báo cáo điều hành 1 trang A4 tiếng Việt tổng hợp 3 hành động tuần này (Cảnh báo sớm, Phân bổ Persuadables, Kiểm toán Công bằng).",
+            )
+        with act_t2:
+            if st.button(
+                "Tách sẵn 20% Nhóm Đối chứng Pilot",
+                key="btn_pilot_split_tab3",
+                help="Tự động chia phân tầng ngẫu nhiên danh sách khách được chọn thành 80% Nhóm A (Gửi voucher) và 20% Nhóm B (Đối chứng giữ lại không gửi) để kiểm chứng ROI tiền thật trên chuỗi cửa hàng nhỏ.",
+            ):
+                st.session_state["show_pilot_split_tab3"] = not bool(st.session_state.get("show_pilot_split_tab3", False))
+
+        if st.session_state.get("show_pilot_split_tab3", False):
+            t3_targets_only = t3_sel[t3_sel["selected"]].reset_index(drop=True)
+            _render_pilot_holdout_panel(
+                targets_df=t3_targets_only,
+                currency=currency,
+                unit_label=unit_label,
+                campaign_cost=float(campaign_cost),
+                key_prefix="tab3",
+            )
 
     # ------------------------------------------------------------------
     # TAB 4: DATA ETHICS, FAIRNESS AUDIT & TRANSPARENCY

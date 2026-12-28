@@ -346,3 +346,135 @@ def optimize_promotion_budget(
         "max_affordable_units": max_units,
         "fairness_summary": fairness_summary,
     }
+
+
+def split_pilot_holdout(
+    targets_df: pd.DataFrame,
+    holdout_ratio: float = 0.20,
+    stratify_col: str = "primary_store_cluster",
+    score_col: str = "pre_monetary",
+    campaign_cost: float = 0.0,
+    random_state: int = 42,
+) -> dict[str, Any]:
+    """Split recommended Persuadables into an 80/20 Stratified Block A/B Pilot (Group A vs. Group B Holdout).
+
+    Stratifies by `(stratify_col, -score_col)` into `n_holdout` balanced blocks and draws 1 holdout unit
+    uniformly per block so even small SME store chains achieve near-zero pre-treatment imbalance (|SMD| < 0.10).
+    """
+    df = targets_df.copy().reset_index(drop=True)
+    n = len(df)
+    if n == 0:
+        empty_comb = df.assign(
+            pilot_group=pd.Series(dtype="object"),
+            pilot_send_voucher=pd.Series(dtype="int64"),
+        )
+        return {
+            "treatment_df": empty_comb.copy(),
+            "holdout_df": empty_comb.copy(),
+            "combined_df": empty_comb,
+            "summary": {
+                "n_total": 0,
+                "n_treatment": 0,
+                "n_holdout": 0,
+                "holdout_ratio_actual": 0.0,
+                "mean_pre_monetary_treatment": 0.0,
+                "mean_pre_monetary_holdout": 0.0,
+                "pre_monetary_smd": 0.0,
+                "pilot_cost_saved": 0.0,
+            },
+        }
+
+    ratio = float(np.clip(holdout_ratio, 0.05, 0.50))
+    n_holdout = 0 if n == 1 else min(n - 1, max(1, int(round(n * ratio))))
+
+    holdout_mask = np.zeros(n, dtype=bool)
+    if n_holdout > 0:
+        sort_frame = pd.DataFrame({"_orig_idx": np.arange(n)})
+        sort_frame["_strata"] = (
+            df[stratify_col].astype(str).to_numpy() if stratify_col in df.columns else np.repeat("ALL", n)
+        )
+        sort_frame["_neg_score"] = (
+            -df[score_col].to_numpy(dtype=float) if score_col in df.columns else np.zeros(n, dtype=float)
+        )
+        ordered_idx = sort_frame.sort_values(["_strata", "_neg_score", "_orig_idx"], kind="mergesort")[
+            "_orig_idx"
+        ].to_numpy(dtype=int)
+
+        rng = np.random.default_rng(random_state)
+        blocks = [blk for blk in np.array_split(ordered_idx, n_holdout) if len(blk) > 0]
+        score_vec = df[score_col].to_numpy(dtype=float) if score_col in df.columns else None
+        cate_vec = df["cate"].to_numpy(dtype=float) if "cate" in df.columns else None
+
+        def _abs_smd(vec: np.ndarray | None, h_mask: np.ndarray) -> float:
+            if vec is None:
+                return 0.0
+            xt = vec[~h_mask]
+            xh = vec[h_mask]
+            if len(xt) == 0 or len(xh) == 0:
+                return 0.0
+            vt = float(np.var(xt, ddof=1)) if len(xt) > 1 else 0.0
+            vh = float(np.var(xh, ddof=1)) if len(xh) > 1 else 0.0
+            psd = float(np.sqrt(0.5 * (vt + vh)))
+            return abs(float(np.mean(xt) - np.mean(xh)) / psd) if psd > 1e-9 else 0.0
+
+        # Morgan & Rubin (2012) Stratified Block Rerandomization: prevents small-sample unlucky draws in SME pilots
+        best_mask = np.zeros(n, dtype=bool)
+        best_obj = float("inf")
+        for _ in range(128):
+            cand_mask = np.zeros(n, dtype=bool)
+            chosen = [int(rng.choice(blk)) for blk in blocks]
+            cand_mask[chosen] = True
+            smd_score = _abs_smd(score_vec, cand_mask)
+            smd_cate = _abs_smd(cate_vec, cand_mask)
+            obj = smd_score + 0.35 * smd_cate
+            if obj < best_obj:
+                best_obj = obj
+                best_mask = cand_mask
+                if smd_score <= 0.015 and smd_cate <= 0.03:
+                    break
+        holdout_mask = best_mask
+
+    treat_mask = ~holdout_mask
+    combined = df.copy()
+    combined["pilot_group"] = np.where(treat_mask, "A_Send_Voucher", "B_Holdout_Control")
+    combined["pilot_send_voucher"] = np.where(treat_mask, 1, 0)
+
+    treatment_df = combined[treat_mask].reset_index(drop=True)
+    holdout_df = combined[holdout_mask].reset_index(drop=True)
+
+    mean_t = 0.0
+    mean_h = 0.0
+    smd = 0.0
+    if score_col in df.columns:
+        if len(treatment_df) > 0:
+            x_t = treatment_df[score_col].to_numpy(dtype=float)
+            mean_t = float(np.mean(x_t))
+        else:
+            x_t = np.zeros(0, dtype=float)
+        if len(holdout_df) > 0:
+            x_h = holdout_df[score_col].to_numpy(dtype=float)
+            mean_h = float(np.mean(x_h))
+        else:
+            x_h = np.zeros(0, dtype=float)
+        if len(x_t) > 0 and len(x_h) > 0:
+            var_t = float(np.var(x_t, ddof=1)) if len(x_t) > 1 else 0.0
+            var_h = float(np.var(x_h, ddof=1)) if len(x_h) > 1 else 0.0
+            pooled_sd = float(np.sqrt(0.5 * (var_t + var_h)))
+            smd = (mean_t - mean_h) / pooled_sd if pooled_sd > 1e-9 else 0.0
+
+    return {
+        "treatment_df": treatment_df,
+        "holdout_df": holdout_df,
+        "combined_df": combined,
+        "summary": {
+            "n_total": n,
+            "n_treatment": int(len(treatment_df)),
+            "n_holdout": int(len(holdout_df)),
+            "holdout_ratio_actual": round(float(len(holdout_df)) / float(n), 4),
+            "mean_pre_monetary_treatment": round(mean_t, 2),
+            "mean_pre_monetary_holdout": round(mean_h, 2),
+            "pre_monetary_smd": round(float(smd), 4),
+            "pilot_cost_saved": round(float(len(holdout_df) * max(campaign_cost, 0.0)), 2),
+        },
+    }
+

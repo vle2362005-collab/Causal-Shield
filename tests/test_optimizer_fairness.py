@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from causalshield.fairness import run_fairness_audit
-from causalshield.optimizer import optimize_promotion_budget
+from causalshield.optimizer import optimize_promotion_budget, split_pilot_holdout
 
 
 def test_optimizer_beats_rfm_and_respects_filter_coupling(sample_hh_cate):
@@ -151,4 +151,45 @@ def test_optimizer_fairness_rebalancing_resolves_multi_attribute_tied_leaders_an
     opt_fair = optimize_promotion_budget(df, budget=720.0, margin_rate=0.30, campaign_cost=5.0, enforce_fairness=True)
     aud_fair = run_fairness_audit(opt_fair["selected_households"])
     assert aud_fair["overall_status"] == "PASS"
+
+
+def test_split_pilot_holdout_stratifies_20_percent_with_balanced_pre_monetary(sample_hh_cate):
+    import numpy as np
+    import pandas as pd
+
+    opt = optimize_promotion_budget(sample_hh_cate, budget=300.0, margin_rate=0.30, campaign_cost=5.0)
+    targets = opt["selected_households"]
+    targets = targets[targets["selected"]].reset_index(drop=True)
+    assert len(targets) >= 10
+
+    pilot = split_pilot_holdout(targets, holdout_ratio=0.20, campaign_cost=5.0, random_state=42)
+    treat_df = pilot["treatment_df"]
+    hold_df = pilot["holdout_df"]
+    comb_df = pilot["combined_df"]
+    summ = pilot["summary"]
+
+    expected_holdout = int(round(len(targets) * 0.20))
+    assert len(hold_df) == expected_holdout
+    assert len(treat_df) == len(targets) - expected_holdout
+    assert len(comb_df) == len(targets)
+    assert set(treat_df["household_key"]).isdisjoint(set(hold_df["household_key"]))
+    assert set(comb_df["pilot_group"]).issubset({"A_Send_Voucher", "B_Holdout_Control"})
+
+    # Stratified block randomization must keep pre-treatment spend well-balanced (|SMD| < 0.15)
+    assert abs(float(summ["pre_monetary_smd"])) < 0.15
+    assert np.isclose(summ["pilot_cost_saved"], expected_holdout * 5.0)
+
+    # Determinism check
+    pilot_repeat = split_pilot_holdout(targets, holdout_ratio=0.20, campaign_cost=5.0, random_state=42)
+    assert list(hold_df["household_key"]) == list(pilot_repeat["holdout_df"]["household_key"])
+
+    # Edge cases: empty & single-row dataframe
+    empty_res = split_pilot_holdout(targets.iloc[:0], holdout_ratio=0.20)
+    assert empty_res["summary"]["n_total"] == 0
+    assert empty_res["treatment_df"].empty and empty_res["holdout_df"].empty
+
+    one_res = split_pilot_holdout(targets.iloc[:1], holdout_ratio=0.20)
+    assert one_res["summary"]["n_treatment"] == 1
+    assert one_res["summary"]["n_holdout"] == 0
+
 
