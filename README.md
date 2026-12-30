@@ -6,7 +6,7 @@
 [![Live Demo](https://img.shields.io/badge/Live_Web_App-causalshield.streamlit.app-0F766E?style=for-the-badge&logo=streamlit&logoColor=white)](https://causalshield.streamlit.app)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-1E293B?style=for-the-badge&logo=python&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 [![Causal Stack](https://img.shields.io/badge/Causal_ML-DuckDB_%C2%B7_DoWhy_%C2%B7_EconML_%C2%B7_LightGBM-0D9488?style=for-the-badge)](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng)
-[![Automated Tests](https://img.shields.io/badge/Pytest-63%2F63_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
+[![Automated Tests](https://img.shields.io/badge/Pytest-64%2F64_PASSED-15803D?style=for-the-badge&logo=pytest&logoColor=white)](#6-hướng-dẫn-cài-đặt--chạy-nhanh)
 
 **Liên kết nhanh:** [Trải nghiệm Web Live 24/7](https://causalshield.streamlit.app) · [Kiến trúc 4 Tầng](#2-kiến-trúc-hệ-thống-4-tầng-filter-coupled--tam-giác-3-nguồn-dữ-liệu) · [Bản đồ 15 Thuật toán](#3-bản-đồ-15-thuật-toán-khoa-học-dữ-liệu--kinh-tế-lượng) · [Kết quả Thực nghiệm](#4-trực-quan-hóa-hệ-thống--kết-quả-thực-nghiệm-kiểm-chứng) · [Cài đặt & Chạy nhanh](#6-hướng-dẫn-cài-đặt--chạy-nhanh) · [Slide & Hồ sơ](#7-bộ-slide-thuyết-trình--hồ-sơ-tài-liệu-kỹ-thuật)
 
@@ -148,9 +148,10 @@ Causal-Shield/
 │   └── cache_builder.py               # Điều phối toàn tuyến Tầng 1 -> 4 & đóng gói artifacts/ui_cache/
 │
 ├── artifacts/ui_cache/                # Bộ nhớ đệm Parquet + JSON đóng gói sẵn (0,39 MB) để chạy Web ngay lập tức
+├── data/sample_real_cafe_vn/          # Cặp CSV hóa đơn Quán Cafe Việt Nam thật (32.178 đơn · SHA-256 · 0% PII)
 ├── data/sample_real_uci_sme/          # Cặp CSV hóa đơn bán lẻ SME thực tế trích từ UCI Online Retail (CC BY 4.0)
 ├── scripts/                           # CLI tải dữ liệu (fetch_datasets.py) & chạy full pipeline (run_pipeline.py)
-├── tests/                             # Bộ 63 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
+├── tests/                             # Bộ 64 bài kiểm thử tự động (11 module pytest + Streamlit AppTest)
 └── docs/                              # Bộ Slide thuyết trình (PPTX / PDF / HTML), Hồ sơ Word & Tài liệu kỹ thuật
     ├── assets/                        # Bộ 8 ảnh minh họa HD hiển thị trên README
     ├── CausalShield-C36-BanKet.pptx   # Slide PowerPoint chính thức (7 slide chính 3p15s + 2 Phụ lục Q&A kèm Speaker Notes)
@@ -180,7 +181,7 @@ python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\.venv\Scripts\pip.exe install -e .
 
-# 3. Chạy kiểm chứng toàn bộ 63/63 bài kiểm thử tự động
+# 3. Chạy kiểm chứng toàn bộ 64/64 bài kiểm thử tự động
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
 # 4. Khởi chạy Web Dashboard 5 Tab tại http://localhost:8501
@@ -216,6 +217,7 @@ Toàn bộ tài liệu học thuật, hồ sơ thuyết minh và bộ Slide thuy
 | [**Đặc tả Tổng thể & Kiến trúc Hệ thống**](docs/project_overview.md) | `.md` | Phân tích chi tiết kiến trúc 4 tầng, lựa chọn công nghệ `DuckDB + Parquet` & lộ trình mở rộng |
 | [**Cẩm nang Giải trình Khoa học & Phản biện**](docs/defense_guide.md) | `.md` | Giải thích trực quan phương pháp luận & 12 câu hỏi chuyên sâu về Suy luận Nhân quả |
 | [**Kịch bản Trình bày 5 Phút & Q&A Kỹ thuật**](docs/ban_ket_c36_playbook.md) | `.md` | Phân bổ thời lượng từng giây, kịch bản thao tác Live Demo & giải trình Kinh tế lượng |
+| [**Hướng dẫn Bộ Hóa đơn Thật Quán Cafe VN (SHA-256)**](data/sample_real_cafe_vn/README.md) | `.md` | 32.178 hóa đơn thật tại Việt Nam (2,02 tỷ đ · 42 tuần · 0% PII) & hướng dẫn Demo Tab 5 |
 | [**Hướng dẫn Bộ Hóa đơn Thật UCI Online Retail**](data/sample_real_uci_sme/README.md) | `.md` | Nguồn gốc học thuật (`DOI: 10.24432/C5BW33`, CC BY 4.0) & hướng dẫn nạp thử tại Tab 5 |
 
 ---

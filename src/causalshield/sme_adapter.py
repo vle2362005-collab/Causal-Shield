@@ -17,6 +17,20 @@ from causalshield.optimizer import optimize_promotion_budget
 REQUIRED_INVOICE_COLS: set[str] = {"ma_khach_hang", "ngay_mua", "thanh_tien"}
 REQUIRED_CAMPAIGN_COLS: set[str] = {"ma_khach_hang"}
 
+_GENERIC_WALKIN_IDS: set[str] = {
+    "khach_le",
+    "khach le",
+    "khách lẻ",
+    "walkin",
+    "walk-in",
+    "walk_in",
+    "vang_lai",
+    "vang lai",
+    "vãng lai",
+    "guest",
+    "anonymous",
+}
+
 SYNTHETIC_SME_BENCHMARK_LABEL: str = (
     "Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 300 khách · 3 chi nhánh TP.HCM · VNĐ)"
 )
@@ -379,6 +393,13 @@ def build_sme_household_panel(
 
     inv["raw_id"] = inv["ma_khach_hang"].astype(str).str.strip()
     camp["raw_id"] = camp["ma_khach_hang"].astype(str).str.strip()
+    # Exclude generic POS walk-in placeholders (e.g., KiotViet 'Khách lẻ' / 'KHACH_LE') from individual
+    # customer CATE modeling — walk-ins still count 100% toward store-level revenue in Tab 1 weekly panel.
+    walkin_mask = inv["raw_id"].str.lower().isin(_GENERIC_WALKIN_IDS)
+    n_walkin_orders = int(walkin_mask.sum())
+    if n_walkin_orders > 0 and (~walkin_mask).any():
+        inv = inv[~walkin_mask].copy()
+    camp = camp[~camp["raw_id"].str.lower().isin(_GENERIC_WALKIN_IDS)].copy()
     inv["dt"] = pd.to_datetime(inv["ngay_mua"], errors="coerce")
     if inv["dt"].isna().all():
         raise ValueError("Cột `ngay_mua` không đúng định dạng ngày (ví dụ hợp lệ: 2026-10-25).")
@@ -718,7 +739,7 @@ def run_sme_full_bundle(
     forecast_reason = ""
 
     if n_weeks >= 8:
-        eff_window = min(4, max(2, n_weeks // 6))
+        eff_window = min(12, max(2, n_weeks // 5))
         try:
             forecast_res = run_conformal_early_warning(
                 wk_info["weekly_df"],

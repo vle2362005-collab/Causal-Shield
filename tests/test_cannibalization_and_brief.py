@@ -117,3 +117,32 @@ def test_real_uci_online_retail_sample_csvs_load_and_build_panel():
     assert res["summary"]["n_treated"] >= 100
     assert res["summary"]["n_control"] >= 100
 
+
+def test_real_cafe_vn_sample_csvs_load_with_zero_pii_and_build_panel():
+    from pathlib import Path
+
+    sample_dir = Path(__file__).resolve().parents[1] / "data" / "sample_real_cafe_vn"
+    inv_path = sample_dir / "cafe_doc_la_invoices_sha256.csv"
+    camp_path = sample_dir / "cafe_doc_la_placebo_vip_log.csv"
+    assert inv_path.is_file() and camp_path.is_file()
+
+    inv_df = pd.read_csv(inv_path)
+    camp_df = pd.read_csv(camp_path)
+    assert {"ma_khach_hang", "ngay_mua", "thanh_tien", "chi_nhanh", "nhom_hang"}.issubset(inv_df.columns)
+    valid_ids = inv_df["ma_khach_hang"].astype(str).str.startswith("KH_") | (inv_df["ma_khach_hang"].astype(str) == "KHACH_LE")
+    assert valid_ids.all()
+    assert len(inv_df) >= 30000
+
+    res = build_sme_household_panel(inv_df, camp_df, anonymize_ids=True)
+    assert res["summary"]["n_customers"] >= 700
+    assert res["summary"]["n_treated"] >= 250
+    assert res["summary"]["n_control"] >= 300
+
+    from causalshield.sme_adapter import run_sme_full_bundle
+
+    bundle = run_sme_full_bundle(inv_df, camp_df, voucher_cost=15000.0, margin_rate=0.55, budget=1500000.0)
+    assert bundle["forecast_available"] is True
+    assert bundle["forecast"]["metrics"]["n_alerts"] >= 1
+    assert bundle["forecast"]["metrics"]["false_alarm_rate"] <= 0.05
+    assert bundle["forecast"]["metrics"]["lgbm_wape"] < bundle["forecast"]["metrics"]["naive_wape"]
+

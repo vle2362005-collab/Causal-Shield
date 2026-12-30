@@ -194,13 +194,19 @@ def run_conformal_early_warning(
     df["norm_rolling_mean_8"] = grp_norm.transform(lambda s: s.shift(2).rolling(8, min_periods=1).mean()).fillna(df["norm_lag_4"])
     df["norm_rolling_std_8"] = grp_norm.transform(lambda s: s.shift(2).rolling(8, min_periods=2).std()).fillna(0.08)
 
-    # Activate Seasonal-Rolling Residual Anchor when training window spans multi-year 52-week history (>=30% true lag_52 rows)
+    # Three horizon-aware regimes based purely on available temporal history:
+    # 1. Multi-year (>=30% true lag_52 in train): YoY Seasonal-Rolling Residual Anchor (0.60*lag_52 + 0.40*rolling_8) + volume-weighted L1.
+    # 2. Sub-annual SME (<52 unique weeks total, no YoY cycle exists): Rolling-8 Residual Anchor + regularized volume-weighted L1.
+    # 3. Single-year boundary (>=52 weeks, <30% lag_52 in train): Direct normalized L2 GBDT with Fourier seasonality.
     tr_lag52_share = float(
         df.loc[(df["week_no"] >= first_steady_week) & (df["week_no"] <= train_end_week), "has_true_lag52"].mean()
     )
     use_seasonal_anchor = bool(tr_lag52_share >= 0.30)
+    use_subannual_anchor = bool((not use_seasonal_anchor) and (int(df["week_no"].nunique()) < 52))
     if use_seasonal_anchor:
         df["seasonal_anchor"] = 0.60 * df["norm_lag_52"] + 0.40 * df["norm_rolling_mean_8"]
+    elif use_subannual_anchor:
+        df["seasonal_anchor"] = df["norm_rolling_mean_8"]
     else:
         df["seasonal_anchor"] = 0.0
     df["residual_target"] = df["norm_sales"] - df["seasonal_anchor"]
@@ -239,23 +245,27 @@ def run_conformal_early_warning(
     cal_df = model_df[(model_df["week_no"] > train_end_week) & (model_df["week_no"] <= cal_end_week)].copy()
     test_df = model_df[model_df["week_no"] > cal_end_week].copy()
 
+    if use_seasonal_anchor:
+        lgb_params = dict(objective="regression_l1", n_estimators=150, learning_rate=0.035, num_leaves=12, reg_alpha=1.0, reg_lambda=2.0)
+        fit_weights: np.ndarray | None = train_df["series_train_mean"].to_numpy(dtype=float)
+    elif use_subannual_anchor:
+        lgb_params = dict(objective="regression_l1", n_estimators=80, learning_rate=0.035, num_leaves=8, reg_alpha=1.5, reg_lambda=3.0)
+        fit_weights = train_df["series_train_mean"].to_numpy(dtype=float)
+    else:
+        lgb_params = dict(objective="regression", n_estimators=150, learning_rate=0.04, num_leaves=15, reg_alpha=0.5, reg_lambda=1.0)
+        fit_weights = None
+
     model = lgb.LGBMRegressor(
-        objective="regression_l1" if use_seasonal_anchor else "regression",
-        n_estimators=150,
-        learning_rate=0.035 if use_seasonal_anchor else 0.04,
-        num_leaves=12 if use_seasonal_anchor else 15,
+        **lgb_params,
         min_child_samples=max(3, min(20, len(train_df) // 18)),
         subsample=0.85,
         colsample_bytree=0.85,
-        reg_alpha=1.0 if use_seasonal_anchor else 0.5,
-        reg_lambda=2.0 if use_seasonal_anchor else 1.0,
         n_jobs=1,
         deterministic=True,
         force_col_wise=True,
         random_state=random_state,
         verbose=-1,
     )
-    fit_weights = train_df["series_train_mean"].to_numpy(dtype=float) if use_seasonal_anchor else None
     model.fit(
         train_df[FEATURE_COLS],
         train_df["residual_target"],
