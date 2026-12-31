@@ -32,7 +32,12 @@ def test_streamlit_renders_four_tabs_with_valid_cache(mini_dunnhumby_dir, mini_h
     at = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
 
     assert not at.exception
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 4
+    tab_labels = [t.label for t in at.tabs]
+    assert "Bắt đầu & Tóm tắt Tuần" in tab_labels[0]
+    assert "Theo dõi Sụt giảm" in tab_labels[1]
+    assert "Tặng Mã & Thử nghiệm 80/20" in tab_labels[2]
+    assert "Kiểm chứng Khoa học (BGK)" in tab_labels[3]
 
 
 def test_streamlit_src_path_guard_and_tab1_to_tab3_filter_handoff(mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch):
@@ -224,13 +229,14 @@ def test_streamlit_minimalist_light_redesign_has_zero_info_boxes_and_executive_s
 
     assert not at.exception
     assert len(at.info) == 0, "All blue st.info callout boxes must be removed in favor of inline annotations"
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 4
     for tab in at.tabs:
         assert "1️⃣" not in tab.label
         assert "🏢" not in tab.label
 
     all_md = "\n".join(m.value for m in at.markdown)
     assert "cs-exec-strip" in all_md
+    assert "cs-action-board" in all_md
 
     # Switch to SME mode and confirm zero st.info boxes and VND executive strip
     sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
@@ -421,19 +427,19 @@ def test_streamlit_pilot_20pct_holdout_button_works_in_tab3_and_tab5(
     md_t3 = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
     assert "Nhóm A" in md_t3 and "Nhóm B" in md_t3 and "SMD" in md_t3
 
-    # 2. Activate SME VND mode and click "Tách sẵn 20% Nhóm Đối chứng Pilot" in Tab 5
+    # 2. Activate SME VND mode and verify Pilot 80/20 + Closed-Loop Realized ROI simulation works cleanly
     sme_btn = [b for b in at.button if b.key == "btn_sme_demo"]
     at = sme_btn[0].click().run(timeout=60)
     assert not at.exception
 
-    t5_btns = [b for b in at.button if b.key == "btn_pilot_split_sme"]
-    assert len(t5_btns) == 1
-    assert "Tách sẵn 20% Nhóm Đối chứng Pilot" in t5_btns[0].label
-    at = t5_btns[0].click().run(timeout=45)
+    sim_btns = [b for b in at.button if b.key == "btn_sim_post_pilot"]
+    assert len(sim_btns) == 1
+    at = sim_btns[0].click().run(timeout=45)
     assert not at.exception
     assert len(at.info) == 0
-    md_t5 = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
-    assert "80%" in md_t5 and "20%" in md_t5 and "SMD" in md_t5
+    md_pilot = "\n".join([m.value for m in at.markdown] + [c.value for c in at.caption])
+    assert "cs-pilot-verdict" in md_pilot
+    assert "80%" in md_pilot and "20%" in md_pilot and "SMD" in md_pilot
 
 
 def test_streamlit_renders_tier1_forecast_ablation_multi_campaign_and_hillstrom_ablation(
@@ -461,12 +467,48 @@ def test_streamlit_renders_tier1_forecast_ablation_multi_campaign_and_hillstrom_
         + [j.value for j in at.json]
     )
     assert "Ablation 3 Phương pháp Cảnh báo sớm" in rendered
+    assert "Benjamini" in rendered
     assert "Multi-Campaign Generalization" in rendered
     assert "Ablation 5 Mô hình Nhân quả" in rendered
     assert "ato_overlap_ate" in rendered
     assert "Sure Things — Ŷ₀ cao" in rendered
     assert "Gửi mã cho nhóm này có thêm lợi nhuận không?" in rendered
     assert "ước tính ngoại tuyến trước chiến dịch" in rendered
+
+
+def test_streamlit_tab1_cafe_vn_preset_loads_real_31900_pos_orders(
+    mini_dunnhumby_dir, mini_hillstrom_csv, tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "ui_cache"
+    run_full_pipeline(
+        dunnhumby_dir=mini_dunnhumby_dir,
+        hillstrom_csv=mini_hillstrom_csv,
+        processed_dir=tmp_path / "processed",
+        cache_dir=cache_dir,
+        target_campaign=18,
+        n_store_clusters=2,
+    )
+    monkeypatch.setenv("CAUSALSHIELD_CACHE_DIR", str(cache_dir))
+    at = AppTest.from_file(str(APP_PATH), default_timeout=45).run()
+    assert not at.exception
+    assert at.session_state["active_data_source"] == "benchmark"
+
+    cafe_btns = [b for b in at.button if b.key == "btn_cafe_vn_demo"]
+    assert len(cafe_btns) == 1
+    at = cafe_btns[0].click().run(timeout=60)
+    assert not at.exception
+    assert len(at.info) == 0
+    assert at.session_state["active_data_source"] == "sme"
+    assert any("31,900" in m.value for m in at.sidebar.metric)
+
+    # Switching from Cafe VN (65% margin) to SME Retail (35% margin) must sync Tab 3 sliders cleanly to +4,301,218 đ
+    sme_btns = [b for b in at.button if b.key == "btn_sme_demo"]
+    at = sme_btns[0].click().run(timeout=60)
+    assert not at.exception
+    profit_metrics = [m.value for m in at.metric if m.label == "Lợi nhuận tăng thêm (Ước tính)"]
+    assert profit_metrics == ["+4,301,218 đ"]
+
+
 
 
 

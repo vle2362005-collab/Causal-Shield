@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+from pathlib import Path
 import re
 from typing import Any
 import numpy as np
@@ -34,6 +35,21 @@ _GENERIC_WALKIN_IDS: set[str] = {
 SYNTHETIC_SME_BENCHMARK_LABEL: str = (
     "Bộ Mô phỏng Chuẩn POS SME Việt Nam (Synthetic Benchmark · 300 khách · 3 chi nhánh TP.HCM · VNĐ)"
 )
+
+REAL_CAFE_VN_LABEL: str = (
+    "Dữ liệu POS Thực tế — Quán Cafe Việt Nam (31.900 hóa đơn · 11 nhóm món · Đã ẩn danh SHA-256 · VNĐ)"
+)
+
+
+def load_sample_cafe_vn_csvs(repo_root: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Load the pre-anonymized real Vietnamese Cafe POS dataset (31,900 orders + VIP Placebo check)."""
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[2]
+    sample_dir = root / "data" / "sample_real_cafe_vn"
+    inv_path = sample_dir / "cafe_doc_la_invoices_sha256.csv"
+    camp_path = sample_dir / "cafe_doc_la_placebo_vip_log.csv"
+    if not inv_path.is_file() or not camp_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy dữ liệu mẫu Quán Cafe VN tại {sample_dir}")
+    return pd.read_csv(inv_path), pd.read_csv(camp_path)
 
 _INVOICE_COL_ALIASES: dict[str, tuple[str, ...]] = {
     "ma_khach_hang": (

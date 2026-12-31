@@ -193,3 +193,76 @@ def test_split_pilot_holdout_stratifies_20_percent_with_balanced_pre_monetary(sa
     assert one_res["summary"]["n_holdout"] == 0
 
 
+def test_evaluate_pilot_realized_roi_computes_lift_ci_and_scale_up_verdict(sample_hh_cate):
+    from causalshield.optimizer import evaluate_pilot_realized_roi, simulate_post_pilot_invoices
+
+    opt = optimize_promotion_budget(sample_hh_cate, budget=300.0, margin_rate=0.30, campaign_cost=5.0)
+    targets = opt["selected_households"]
+    targets = targets[targets["selected"]].reset_index(drop=True)
+    pilot = split_pilot_holdout(targets, holdout_ratio=0.20, campaign_cost=5.0, random_state=42)
+
+    post_inv = simulate_post_pilot_invoices(
+        pilot["combined_df"],
+        campaign_cost=5.0,
+        margin_rate=0.30,
+        random_state=42,
+    )
+    assert {"ma_khach_hang", "ngay_mua", "thanh_tien"}.issubset(post_inv.columns)
+
+    ev = evaluate_pilot_realized_roi(
+        pilot_combined_df=pilot["combined_df"],
+        post_invoices_df=post_inv,
+        margin_rate=0.30,
+        campaign_cost=5.0,
+        n_bootstrap=600,
+        random_state=42,
+    )
+    summ = ev["summary"]
+    assert summ["n_treatment"] == pilot["summary"]["n_treatment"]
+    assert summ["n_holdout"] == pilot["summary"]["n_holdout"]
+    assert summ["observed_ate_lift"] > 20.0
+    assert summ["realized_net_profit"] > 0.0
+    assert summ["net_profit_ci95_lower"] < summ["realized_net_profit"] < summ["net_profit_ci95_upper"]
+    assert 0.0 <= summ["p_value"] <= 1.0
+    assert "NHÂN RỘNG" in summ["decision_verdict"]
+    assert len(ev["group_comparison"]) == 2
+
+
+def test_evaluate_pilot_realized_roi_matches_raw_phone_to_hashed_kh_id_and_flags_unprofitable_pilot():
+    import pandas as pd
+    from causalshield.optimizer import evaluate_pilot_realized_roi
+    from causalshield.sme_adapter import hash_customer_id
+
+    raw_phones = [f"0908000{i:03d}" for i in range(1, 21)]
+    pilot_df = pd.DataFrame(
+        {
+            "household_key": list(range(1, 21)),
+            "customer_display_id": [hash_customer_id(p) for p in raw_phones],
+            "pilot_group": ["A_Send_Voucher" if i < 16 else "B_Holdout_Control" for i in range(20)],
+            "cate": [120_000.0] * 20,
+            "baseline_spend_pred": [200_000.0] * 20,
+        }
+    )
+    # Raw POS invoices contain un-hashed phone numbers and identical 200,000 VND spend for both A and B (zero lift!)
+    raw_post_invoices = pd.DataFrame(
+        [
+            {"Số điện thoại": p, "Ngày bán": "2026-12-10", "Khách cần trả": "200.000 đ"}
+            for p in raw_phones
+        ]
+    )
+    ev = evaluate_pilot_realized_roi(
+        pilot_combined_df=pilot_df,
+        post_invoices_df=raw_post_invoices,
+        margin_rate=0.35,
+        campaign_cost=40_000.0,
+        n_bootstrap=400,
+        random_state=42,
+    )
+    summ = ev["summary"]
+    assert summ["n_matched_buyers"] == 20
+    assert abs(summ["observed_ate_lift"]) < 1e-6
+    assert summ["realized_net_profit"] == -16 * 40_000.0
+    assert "KHÔNG SINH LỜI" in summ["decision_verdict"]
+
+
+

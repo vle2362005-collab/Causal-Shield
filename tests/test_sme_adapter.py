@@ -136,3 +136,17 @@ def test_run_sme_full_bundle_supports_weekly_conformal_and_optional_demographics
     assert "8 tuần" in short_bundle["forecast_unavailable_reason"]
 
 
+def test_load_sample_cafe_vn_csvs_loads_real_anonymized_cafe_dataset():
+    from causalshield.sme_adapter import REAL_CAFE_VN_LABEL, load_sample_cafe_vn_csvs
+
+    inv_df, camp_df = load_sample_cafe_vn_csvs()
+    assert "Cafe" in REAL_CAFE_VN_LABEL
+    assert len(inv_df) >= 30000
+    assert len(camp_df) >= 300
+    assert {"ma_khach_hang", "ngay_mua", "thanh_tien"}.issubset(inv_df.columns)
+    assert "KHACH_LE" in set(inv_df["ma_khach_hang"].astype(str))
+    non_walkin = [x for x in inv_df["ma_khach_hang"].astype(str).unique() if x != "KHACH_LE"]
+    assert all(x.startswith("KH_") for x in non_walkin)
+
+
+

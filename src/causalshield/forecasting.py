@@ -7,6 +7,7 @@ import warnings
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest
 import shap
 
 
@@ -64,6 +65,22 @@ def _weighted_conformal_quantile(
     cdf = np.cumsum(w_s) / w_tot
     idx = int(np.searchsorted(cdf, level, side="left"))
     return max(0.0, float(v_s[min(idx, n - 1)]))
+
+
+def _benjamini_hochberg_fdr(p_values: np.ndarray) -> np.ndarray:
+    """Benjamini-Hochberg step-up False Discovery Rate adjusted q-values across M tested series."""
+    m = len(p_values)
+    if m == 0:
+        return np.zeros(0, dtype=float)
+    p = np.clip(np.asarray(p_values, dtype=float), 0.0, 1.0)
+    order = np.argsort(p, kind="mergesort")
+    p_sorted = p[order]
+    ranks = np.arange(1.0, float(m) + 1.0, dtype=float)
+    q_sorted = np.minimum(1.0, p_sorted * float(m) / ranks)
+    q_sorted = np.minimum.accumulate(q_sorted[::-1])[::-1]
+    q_out = np.empty(m, dtype=float)
+    q_out[order] = np.clip(q_sorted, p_sorted, 1.0)
+    return q_out
 
 
 def run_conformal_early_warning(
@@ -436,6 +453,101 @@ def run_conformal_early_warning(
         else pd.DataFrame(columns=["store_cluster", "department", "feature", "shap_value", "abs_shap", "direction"])
     )
 
+    # --- Per-Series Exact Binomial + Benjamini-Hochberg FDR False-Alarm Audit ---
+    target_fa = float(alpha / 2.0)
+    series_pairs = model_df[["store_cluster", "department"]].drop_duplicates().reset_index(drop=True)
+    cal_cl_arr = cal_df["store_cluster"].astype(str).to_numpy()
+    cal_dp_arr = cal_df["department"].astype(str).to_numpy()
+    cal_sales_arr = cal_df["sales_value"].to_numpy(dtype=float)
+
+    audit_rows: list[dict[str, Any]] = []
+    for _, s_row in series_pairs.iterrows():
+        cl_s = str(s_row["store_cluster"])
+        dp_s = str(s_row["department"])
+        c_mask = (cal_cl_arr == cl_s) & (cal_dp_arr == dp_s)
+        n_cw = int(np.sum(c_mask))
+        n_ca = int(np.sum(lower_scores[c_mask] > q_low)) if n_cw > 0 else 0
+        fa_s = (float(n_ca) / float(n_cw)) if n_cw > 0 else 0.0
+        p_bin = (
+            float(binomtest(k=n_ca, n=n_cw, p=target_fa, alternative="greater").pvalue)
+            if n_cw > 0
+            else 1.0
+        )
+        tr_sub_s = train_df[(train_df["store_cluster"].astype(str) == cl_s) & (train_df["department"].astype(str) == dp_s)]
+        tr_mean_s = float(tr_sub_s["sales_value"].mean()) if not tr_sub_s.empty else 0.0
+        cal_mean_s = float(np.mean(cal_sales_arr[c_mask])) if n_cw > 0 else tr_mean_s
+        shift_pct = (100.0 * (cal_mean_s - tr_mean_s) / max(tr_mean_s, 1.0)) if tr_mean_s > 0.0 else 0.0
+        test_sub_s = test_df[(test_df["store_cluster"].astype(str) == cl_s) & (test_df["department"].astype(str) == dp_s)]
+        n_ta = int(test_sub_s["is_decline_alert"].sum()) if not test_sub_s.empty else 0
+        audit_rows.append(
+            {
+                "store_cluster": cl_s,
+                "department": dp_s,
+                "n_cal_weeks": n_cw,
+                "n_cal_alerts": n_ca,
+                "cal_false_alarm_rate": round(fa_s, 4),
+                "binom_p_value": p_bin,
+                "structural_shift_pct": round(shift_pct, 2),
+                "n_test_alerts": n_ta,
+            }
+        )
+
+    series_audit_table = pd.DataFrame(audit_rows)
+    if not series_audit_table.empty:
+        q_bh = _benjamini_hochberg_fdr(series_audit_table["binom_p_value"].to_numpy(dtype=float))
+        series_audit_table["binom_p_value"] = np.round(series_audit_table["binom_p_value"].to_numpy(dtype=float), 4)
+        series_audit_table["bh_fdr_q_value"] = np.round(q_bh, 4)
+        verdicts: list[str] = []
+        for _, a_row in series_audit_table.iterrows():
+            fa_v = float(a_row["cal_false_alarm_rate"])
+            q_v = float(a_row["bh_fdr_q_value"])
+            sh_v = float(a_row["structural_shift_pct"])
+            if fa_v <= target_fa + 1e-9:
+                verdicts.append("Đạt chuẩn (≤ 5%)")
+            elif q_v < 0.05 and sh_v <= -15.0:
+                verdicts.append("Sụt giảm cấu trúc thật (Cảnh báo đúng)")
+            elif q_v >= 0.05:
+                verdicts.append("Dao động mẫu nhỏ (Không vượt có ý nghĩa BH-FDR)")
+            else:
+                verdicts.append("Vượt ngưỡng nhiễu (Khuyến nghị tách ngưỡng Mondrian)")
+        series_audit_table["audit_verdict"] = verdicts
+        series_audit_table = (
+            series_audit_table[
+                [
+                    "store_cluster",
+                    "department",
+                    "n_cal_weeks",
+                    "n_cal_alerts",
+                    "cal_false_alarm_rate",
+                    "binom_p_value",
+                    "bh_fdr_q_value",
+                    "structural_shift_pct",
+                    "n_test_alerts",
+                    "audit_verdict",
+                ]
+            ]
+            .sort_values(
+                ["cal_false_alarm_rate", "n_test_alerts", "store_cluster", "department"],
+                ascending=[False, False, True, True],
+            )
+            .reset_index(drop=True)
+        )
+    else:
+        series_audit_table = pd.DataFrame(
+            columns=[
+                "store_cluster",
+                "department",
+                "n_cal_weeks",
+                "n_cal_alerts",
+                "cal_false_alarm_rate",
+                "binom_p_value",
+                "bh_fdr_q_value",
+                "structural_shift_pct",
+                "n_test_alerts",
+                "audit_verdict",
+            ]
+        )
+
     pred_cols = [
         "week_no",
         "week_of_year",
@@ -456,4 +568,5 @@ def run_conformal_early_warning(
         "metrics": metrics,
         "shap_drivers": shap_drivers,
         "ablation_table": ablation_table,
+        "series_audit_table": series_audit_table,
     }

@@ -104,3 +104,34 @@ def test_ui_theme_exports_tokens_css_plotly_styler_and_escapes_html():
     assert "Kịch bản 1" in po_html
     assert "Kịch bản 2" in po_html
 
+    from causalshield.ui_theme import (
+        render_pilot_verdict_card_html,
+        render_weekly_action_board_html,
+    )
+
+    board_html = render_weekly_action_board_html(
+        [
+            {"step": "VIỆC 01", "title": "Kiểm tra quầy <script>", "desc": "Doanh thu giảm mạnh", "tab_hint": "Xem chi tiết ở Tab 2", "tone": "danger"},
+            {"step": "VIỆC 02", "title": "Tặng mã đúng khách", "desc": "Chỉ gửi cho nhóm mua thêm", "tab_hint": "Tải danh sách ở Tab 3", "tone": "teal"},
+            {"step": "VIỆC 03", "title": "Thử nhỏ 80/20", "desc": "Giữ lại 20% khách đối chứng", "tab_hint": "Đo lãi thật ở Tab 3", "tone": "positive"},
+        ]
+    )
+    assert "cs-action-board" in board_html
+    assert "<script>" not in board_html
+    assert "VIỆC 01" in board_html
+
+    verdict_html = render_pilot_verdict_card_html(
+        verdict="NÊN NHÂN RỘNG TOÀN CHUỖI",
+        detail="Nhóm A vượt trội Nhóm B <script>",
+        lift_text="+45,000 đ/khách",
+        net_profit_text="+1,250,000 đ",
+        ci_text="[+420,000 đ, +2,080,000 đ]",
+        roi_text="+78.1%",
+        p_val_text="0.0042",
+        tone="positive",
+    )
+    assert "cs-pilot-verdict" in verdict_html
+    assert "<script>" not in verdict_html
+    assert "NÊN NHÂN RỘNG TOÀN CHUỖI" in verdict_html
+
+

@@ -121,3 +121,77 @@ def test_forecasting_returns_three_method_conformal_ablation_table(synthetic_wee
     )
     assert abl_idx.loc["Locally-Adaptive Weighted Conformal", "n_alerts"] >= 3
 
+
+def test_forecasting_outputs_per_series_binomial_bh_fdr_audit_table(synthetic_weekly_panel):
+    import numpy as np
+    import pandas as pd
+    from causalshield.forecasting import _benjamini_hochberg_fdr
+
+    # Direct check that unsorted p-values preserve exact BH-FDR step-up q-values regardless of input order
+    q_direct = _benjamini_hochberg_fdr(np.array([1.0, 0.0022, 0.45, 1.0, 0.12]))
+    assert np.isclose(q_direct[1], 0.0022 * 5.0, atol=1e-6)
+    assert (q_direct >= np.array([1.0, 0.0022, 0.45, 1.0, 0.12])).all()
+
+    # Build a 16-series multi-department retail panel (matching real retail department breadth)
+    rng = np.random.default_rng(101)
+    extra_rows = []
+    for idx_d in range(12):
+        dept_name = f"STATIONARY_DEPT_{idx_d + 1}"
+        for w in range(1, 61):
+            woy = ((w - 1) % 52) + 1
+            seasonal = 1.0 + 0.12 * np.sin(2.0 * np.pi * woy / 52.0)
+            extra_rows.append(
+                {
+                    "week_no": w,
+                    "week_of_year": woy,
+                    "store_cluster": "CLUSTER_1",
+                    "department": dept_name,
+                    "sales_value": float(700.0 * seasonal + rng.normal(0.0, 18.0)),
+                    "quantity": 120,
+                    "active_households": 30,
+                    "display_rate": 0.2,
+                    "mailer_rate": 0.1,
+                }
+            )
+    df = pd.concat([synthetic_weekly_panel, pd.DataFrame(extra_rows)], ignore_index=True)
+
+    # Inject a genuine -52% structural demand collapse during the second half of calibration (weeks 48..52) on CLUSTER_2 / GROCERY
+    cal_drop_mask = (
+        (df["store_cluster"] == "CLUSTER_2")
+        & (df["department"] == "GROCERY")
+        & (df["week_no"] >= 48)
+        & (df["week_no"] <= 52)
+    )
+    df.loc[cal_drop_mask, "sales_value"] = df.loc[cal_drop_mask, "sales_value"] * 0.48
+
+    res = run_conformal_early_warning(df, alpha=0.10, test_weeks=8, cal_weeks=10)
+    assert "series_audit_table" in res
+    audit = res["series_audit_table"]
+    required_cols = {
+        "store_cluster",
+        "department",
+        "n_cal_weeks",
+        "n_cal_alerts",
+        "cal_false_alarm_rate",
+        "binom_p_value",
+        "bh_fdr_q_value",
+        "structural_shift_pct",
+        "n_test_alerts",
+        "audit_verdict",
+    }
+    assert required_cols.issubset(audit.columns)
+    assert len(audit) == 16
+    assert ((audit["binom_p_value"] >= 0.0) & (audit["binom_p_value"] <= 1.0)).all()
+    assert ((audit["bh_fdr_q_value"] >= 0.0) & (audit["bh_fdr_q_value"] <= 1.0)).all()
+    assert (audit["bh_fdr_q_value"] + 1e-9 >= audit["binom_p_value"]).all()
+
+    c2_groc = audit[(audit["store_cluster"] == "CLUSTER_2") & (audit["department"] == "GROCERY")].iloc[0]
+    assert float(c2_groc["structural_shift_pct"]) < -20.0
+    assert int(c2_groc["n_cal_alerts"]) >= 4
+    assert float(c2_groc["bh_fdr_q_value"]) < 0.05
+    assert "Sụt giảm cấu trúc thật" in str(c2_groc["audit_verdict"])
+
+    c1_drug = audit[(audit["store_cluster"] == "CLUSTER_1") & (audit["department"] == "DRUG GM")].iloc[0]
+    assert float(c1_drug["cal_false_alarm_rate"]) <= 0.05 or float(c1_drug["bh_fdr_q_value"]) >= 0.05
+
+

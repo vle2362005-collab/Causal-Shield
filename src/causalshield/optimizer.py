@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student_t
 
 from causalshield.fairness import run_fairness_audit
 
@@ -476,5 +478,248 @@ def split_pilot_holdout(
             "pre_monetary_smd": round(float(smd), 4),
             "pilot_cost_saved": round(float(len(holdout_df) * max(campaign_cost, 0.0)), 2),
         },
+    }
+
+
+def simulate_post_pilot_invoices(
+    pilot_combined_df: pd.DataFrame,
+    campaign_cost: float = 5.0,
+    margin_rate: float = 0.30,
+    start_date: str = "2026-12-01",
+    window_days: int = 21,
+    random_state: int = 42,
+) -> pd.DataFrame:
+    """Simulate realistic post-pilot POS invoices for 1-click closed-loop evaluation demo."""
+    if pilot_combined_df.empty:
+        return pd.DataFrame(columns=["ma_khach_hang", "ngay_mua", "thanh_tien"])
+
+    id_col = (
+        "customer_display_id"
+        if "customer_display_id" in pilot_combined_df.columns
+        else ("ma_khach_hang" if "ma_khach_hang" in pilot_combined_df.columns else "household_key")
+    )
+    rng = np.random.default_rng(random_state)
+    start_ts = pd.Timestamp(start_date)
+    eff_days = max(3, int(window_days))
+    is_vnd = bool(campaign_cost >= 500.0)
+
+    rows: list[dict[str, Any]] = []
+    for _, r in pilot_combined_df.iterrows():
+        cid = str(r[id_col]).strip()
+        is_treat = str(r.get("pilot_group", "")) == "A_Send_Voucher"
+        if "baseline_spend_pred" in pilot_combined_df.columns and pd.notna(r["baseline_spend_pred"]):
+            base_val = max(0.0, float(r["baseline_spend_pred"]))
+        elif "pre_monetary" in pilot_combined_df.columns and pd.notna(r["pre_monetary"]):
+            base_val = max(0.0, 0.35 * float(r["pre_monetary"]))
+        else:
+            base_val = 200_000.0 if is_vnd else 50.0
+
+        cate_val = float(r.get("cate", 0.0)) if pd.notna(r.get("cate", 0.0)) else 0.0
+        noise_sd = max(1.0, 0.12 * abs(base_val) + 0.10 * abs(cate_val))
+        total_spend = max(0.0, base_val + (cate_val if is_treat else 0.0) + float(rng.normal(0.0, noise_sd)))
+        if total_spend <= (5_000.0 if is_vnd else 1.0):
+            continue
+
+        n_orders = 2 if rng.random() < 0.45 else 1
+        shares = np.array([0.58, 0.42]) if n_orders == 2 else np.array([1.0])
+        for s_w in shares:
+            day_off = int(rng.integers(0, eff_days))
+            amt = round(total_spend * float(s_w), -3) if is_vnd else round(total_spend * float(s_w), 2)
+            if amt > 0:
+                rows.append(
+                    {
+                        "ma_khach_hang": cid,
+                        "ngay_mua": (start_ts + pd.Timedelta(days=day_off)).strftime("%Y-%m-%d"),
+                        "thanh_tien": int(amt) if is_vnd else float(amt),
+                    }
+                )
+    return pd.DataFrame(rows, columns=["ma_khach_hang", "ngay_mua", "thanh_tien"])
+
+
+def evaluate_pilot_realized_roi(
+    pilot_combined_df: pd.DataFrame,
+    post_invoices_df: pd.DataFrame,
+    margin_rate: float = 0.30,
+    campaign_cost: float = 5.0,
+    pilot_start_date: str | None = None,
+    pilot_end_date: str | None = None,
+    n_bootstrap: int = 1000,
+    random_state: int = 42,
+) -> dict[str, Any]:
+    """Evaluate realized RCT profit from an 80/20 Pilot (Group A Voucher vs. Group B Holdout) on post-pilot POS invoices."""
+    from causalshield.sme_adapter import hash_customer_id, normalize_sme_columns
+
+    if "pilot_group" not in pilot_combined_df.columns:
+        raise ValueError("Bảng phân nhóm Pilot cần có cột `pilot_group` (A_Send_Voucher / B_Holdout_Control).")
+
+    id_col = next(
+        (c for c in ("customer_display_id", "ma_khach_hang", "household_key") if c in pilot_combined_df.columns),
+        None,
+    )
+    if id_col is None:
+        raise ValueError("Bảng phân nhóm Pilot thiếu cột mã khách hàng (`customer_display_id` hoặc `household_key`).")
+
+    pilot = pilot_combined_df.copy().reset_index(drop=True)
+    pilot["_norm_pid"] = pilot[id_col].map(lambda v: re.sub(r"\.0$", "", str(v).strip()))
+
+    inv_norm, _ = normalize_sme_columns(post_invoices_df)
+    if "ma_khach_hang" not in inv_norm.columns:
+        alt_id = next((c for c in ("customer_display_id", "household_key") if c in inv_norm.columns), None)
+        if alt_id is None:
+            raise ValueError("File hóa đơn sau Pilot thiếu cột Mã khách hàng / Số điện thoại (`ma_khach_hang`).")
+        inv_norm["ma_khach_hang"] = inv_norm[alt_id].map(lambda v: re.sub(r"\.0$", "", str(v).strip()))
+
+    if "thanh_tien" not in inv_norm.columns:
+        alt_amt = next((c for c in ("sales_value", "outcome_sales", "post_spend") if c in inv_norm.columns), None)
+        if alt_amt is None:
+            raise ValueError("File hóa đơn sau Pilot thiếu cột Thành tiền / Doanh thu (`thanh_tien`).")
+        inv_norm["thanh_tien"] = pd.to_numeric(inv_norm[alt_amt], errors="coerce").fillna(0.0)
+
+    if ("ngay_mua" in inv_norm.columns) and (pilot_start_date or pilot_end_date):
+        dts = pd.to_datetime(inv_norm["ngay_mua"], errors="coerce")
+        if not dts.isna().all():
+            mask_dt = dts.notna()
+            if pilot_start_date:
+                mask_dt &= dts >= pd.Timestamp(pilot_start_date)
+            if pilot_end_date:
+                mask_dt &= dts <= pd.Timestamp(pilot_end_date)
+            inv_norm = inv_norm[mask_dt].copy()
+
+    pilot_id_set = set(pilot["_norm_pid"].tolist())
+    uses_kh_hashes = any(pid.startswith("KH_") for pid in pilot_id_set)
+
+    def _resolve_id(raw_val: Any) -> str:
+        s = re.sub(r"\.0$", "", str(raw_val).strip())
+        if s in pilot_id_set:
+            return s
+        if uses_kh_hashes and s:
+            h = hash_customer_id(s)
+            if h in pilot_id_set:
+                return h
+        return s
+
+    if not inv_norm.empty:
+        inv_norm["_matched_pid"] = inv_norm["ma_khach_hang"].map(_resolve_id)
+        inv_norm["thanh_tien"] = pd.to_numeric(inv_norm["thanh_tien"], errors="coerce").fillna(0.0).clip(lower=0.0)
+        spend_by_id = inv_norm.groupby("_matched_pid")["thanh_tien"].sum().to_dict()
+    else:
+        spend_by_id = {}
+
+    pilot["post_pilot_spend"] = pilot["_norm_pid"].map(lambda k: float(spend_by_id.get(k, 0.0)))
+    pilot["post_converted"] = (pilot["post_pilot_spend"] > 0.0).astype(int)
+
+    mask_a = pilot["pilot_group"].astype(str) == "A_Send_Voucher"
+    mask_b = pilot["pilot_group"].astype(str) == "B_Holdout_Control"
+    y_a = pilot.loc[mask_a, "post_pilot_spend"].to_numpy(dtype=float)
+    y_b = pilot.loc[mask_b, "post_pilot_spend"].to_numpy(dtype=float)
+    n_a = int(len(y_a))
+    n_b = int(len(y_b))
+    if n_a == 0 or n_b == 0:
+        raise ValueError("Cần tối thiểu 1 khách ở Nhóm A (Nhận mã) và 1 khách ở Nhóm B (Đối chứng) để chấm điểm Pilot.")
+
+    mean_a = float(np.mean(y_a))
+    mean_b = float(np.mean(y_b))
+    conv_a = float(np.mean(y_a > 0.0))
+    conv_b = float(np.mean(y_b > 0.0))
+    lift = mean_a - mean_b
+
+    eff_margin = max(float(margin_rate), 0.0)
+    eff_cost = max(float(campaign_cost), 0.0)
+    inc_rev = float(n_a) * lift
+    gross_profit = inc_rev * eff_margin
+    total_cost = float(n_a) * eff_cost
+    net_profit = gross_profit - total_cost
+    roi_pct = (100.0 * net_profit / total_cost) if total_cost > 1e-12 else 0.0
+
+    # Stratified two-sample non-parametric Bootstrap for 95% CI
+    rng = np.random.default_rng(random_state)
+    n_boot = max(200, int(n_bootstrap))
+    boot_mean_a = rng.choice(y_a, size=(n_boot, n_a), replace=True).mean(axis=1)
+    boot_mean_b = rng.choice(y_b, size=(n_boot, n_b), replace=True).mean(axis=1)
+    boot_lift = boot_mean_a - boot_mean_b
+    boot_net = float(n_a) * (boot_lift * eff_margin - eff_cost)
+
+    lift_ci_lo, lift_ci_hi = float(np.percentile(boot_lift, 2.5)), float(np.percentile(boot_lift, 97.5))
+    net_ci_lo, net_ci_hi = float(np.percentile(boot_net, 2.5)), float(np.percentile(boot_net, 97.5))
+
+    # One-sided Welch t-test for positive net profit: H0: (mu_A - mu_B) <= breakeven_lift
+    breakeven_lift = (eff_cost / eff_margin) if eff_margin > 1e-9 else 0.0
+    var_a = float(np.var(y_a, ddof=1)) if n_a > 1 else 0.0
+    var_b = float(np.var(y_b, ddof=1)) if n_b > 1 else 0.0
+    se_diff = float(np.sqrt(var_a / n_a + var_b / n_b))
+    if se_diff > 1e-12 and (n_a + n_b) > 2:
+        t_stat = (lift - breakeven_lift) / se_diff
+        num_df = (var_a / n_a + var_b / n_b) ** 2
+        den_df = ((var_a / n_a) ** 2 / max(n_a - 1, 1)) + ((var_b / n_b) ** 2 / max(n_b - 1, 1))
+        dof = max(1.0, num_df / max(den_df, 1e-12))
+        p_val = float(student_t.sf(t_stat, df=dof))
+    else:
+        p_val = 0.0 if net_profit > 0.0 else 1.0
+
+    if net_profit > 0.0 and net_ci_lo > 0.0:
+        verdict = "NÊN NHÂN RỘNG TOÀN CHUỖI"
+        detail = (
+            "Nhóm A (Nhận mã) mua vượt trội so với Nhóm B (Đối chứng), lợi nhuận ròng thực tế dương có ý nghĩa thống kê "
+            "(cận dưới khoảng tin cậy 95% > 0). Có thể tự tin phát mã cho 20% nhóm giữ lại và nhân rộng đợt tiếp theo."
+        )
+    elif net_profit > 0.0:
+        verdict = "LÃI DƯƠNG — NÊN THEO DÕI THÊM 1–2 TUẦN"
+        detail = (
+            "Lợi nhuận ròng thực tế đang dương nhưng khoảng dao động mẫu còn rộng (cỡ mẫu nhỏ). "
+            "Nên thu thập thêm 1–2 tuần hóa đơn hoặc mở rộng nhẹ cỡ mẫu Pilot trước khi tung ngân sách lớn."
+        )
+    else:
+        verdict = "KHÔNG SINH LỜI — NÊN DỪNG HOẶC ĐỔI MỨC ƯU ĐÃI"
+        detail = (
+            "Mức tăng doanh thu của Nhóm A so với Nhóm B không đủ bù chi phí voucher trên biên lãi gộp hiện tại. "
+            "Nhờ chỉ thử nhỏ 80/20, cửa hàng đã tránh được rủi ro lỗ đại trà — nên hạ mệnh giá mã hoặc đổi điều kiện đơn tối thiểu."
+        )
+
+    group_comparison = pd.DataFrame(
+        [
+            {
+                "pilot_group": "Nhóm A — Đã gửi mã (80%)",
+                "n_customers": n_a,
+                "n_buyers": int(np.sum(y_a > 0.0)),
+                "conversion_rate_pct": round(100.0 * conv_a, 2),
+                "mean_spend": round(mean_a, 2),
+                "total_spend": round(float(np.sum(y_a)), 2),
+            },
+            {
+                "pilot_group": "Nhóm B — Giữ lại đối chứng (20%)",
+                "n_customers": n_b,
+                "n_buyers": int(np.sum(y_b > 0.0)),
+                "conversion_rate_pct": round(100.0 * conv_b, 2),
+                "mean_spend": round(mean_b, 2),
+                "total_spend": round(float(np.sum(y_b)), 2),
+            },
+        ]
+    )
+
+    return {
+        "summary": {
+            "n_treatment": n_a,
+            "n_holdout": n_b,
+            "n_matched_buyers": int(pilot["post_converted"].sum()),
+            "mean_spend_treatment": round(mean_a, 2),
+            "mean_spend_holdout": round(mean_b, 2),
+            "conversion_rate_treatment": round(conv_a, 4),
+            "conversion_rate_holdout": round(conv_b, 4),
+            "observed_ate_lift": round(lift, 2),
+            "lift_ci95_lower": round(lift_ci_lo, 2),
+            "lift_ci95_upper": round(lift_ci_hi, 2),
+            "realized_incremental_revenue": round(inc_rev, 2),
+            "realized_gross_profit": round(gross_profit, 2),
+            "voucher_cost_total": round(total_cost, 2),
+            "realized_net_profit": round(net_profit, 2),
+            "net_profit_ci95_lower": round(net_ci_lo, 2),
+            "net_profit_ci95_upper": round(net_ci_hi, 2),
+            "realized_roi_pct": round(roi_pct, 2),
+            "p_value": round(p_val, 4),
+            "decision_verdict": verdict,
+            "decision_detail": detail,
+        },
+        "group_comparison": group_comparison,
+        "customer_outcomes": pilot.drop(columns=["_norm_pid"]),
     }
 

@@ -903,6 +903,163 @@ div[data-testid="stExpander"] {{
     color: var(--cs-muted);
     line-height: 1.45;
 }}
+
+/* Weekly 3-Action Board (Tab 1 SME Executive Summary) */
+.cs-action-board {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin: 0.45rem 0 1.0rem 0;
+}}
+@media (max-width: 900px) {{
+    .cs-action-board {{
+        grid-template-columns: 1fr;
+    }}
+}}
+.cs-action-item {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-left: 3.5px solid var(--cs-accent);
+    border-radius: 10px;
+    padding: 0.95rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}}
+.cs-action-item.tone-danger {{ border-left-color: var(--cs-danger); }}
+.cs-action-item.tone-teal {{ border-left-color: var(--cs-accent); }}
+.cs-action-item.tone-positive {{ border-left-color: var(--cs-positive); }}
+.cs-action-item.tone-caution {{ border-left-color: var(--cs-caution); }}
+.cs-action-step {{
+    font-family: var(--cs-font-mono);
+    font-size: 0.71rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--cs-accent);
+    background: var(--cs-accent-soft);
+    border: 1px solid {PALETTE['accent_border']};
+    border-radius: 4px;
+    padding: 0.08rem 0.40rem;
+    display: inline-block;
+    margin-bottom: 0.45rem;
+}}
+.cs-action-item.tone-danger .cs-action-step {{
+    color: var(--cs-danger);
+    background: {PALETTE['danger_soft']};
+    border-color: #FECACA;
+}}
+.cs-action-item.tone-positive .cs-action-step {{
+    color: var(--cs-positive);
+    background: {PALETTE['positive_soft']};
+    border-color: #BBF7D0;
+}}
+.cs-action-title {{
+    font-size: 0.93rem;
+    font-weight: 700;
+    color: var(--cs-ink);
+    margin-bottom: 0.28rem;
+    line-height: 1.35;
+}}
+.cs-action-desc {{
+    font-size: 0.81rem;
+    color: var(--cs-secondary);
+    line-height: 1.48;
+    margin-bottom: 0.55rem;
+}}
+.cs-action-hint {{
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--cs-accent);
+    padding-top: 0.45rem;
+    border-top: 1px dashed #E5E7EB;
+}}
+
+/* Closed-Loop Pilot 80/20 Realized ROI Verdict Card (Tab 3) */
+.cs-pilot-verdict {{
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-top: 3.5px solid var(--cs-accent);
+    border-radius: 10px;
+    padding: 1.0rem 1.15rem;
+    margin: 0.6rem 0 0.95rem 0;
+}}
+.cs-pilot-verdict.tone-positive {{ border-top-color: var(--cs-positive); }}
+.cs-pilot-verdict.tone-caution {{ border-top-color: var(--cs-caution); }}
+.cs-pilot-verdict.tone-danger {{ border-top-color: var(--cs-danger); }}
+.cs-pv-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.65rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #F1F5F9;
+}}
+.cs-pv-title {{
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--cs-ink);
+}}
+.cs-pv-badge {{
+    font-family: var(--cs-font-display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.24rem 0.72rem;
+    border-radius: 6px;
+    border: 1px solid var(--cs-border);
+}}
+.cs-pv-badge.tone-positive {{
+    background: {PALETTE['positive_soft']};
+    border-color: #BBF7D0;
+    color: var(--cs-positive);
+}}
+.cs-pv-badge.tone-caution {{
+    background: {PALETTE['caution_soft']};
+    border-color: #FDE68A;
+    color: var(--cs-caution);
+}}
+.cs-pv-badge.tone-danger {{
+    background: {PALETTE['danger_soft']};
+    border-color: #FECACA;
+    color: var(--cs-danger);
+}}
+.cs-pv-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+}}
+@media (max-width: 900px) {{
+    .cs-pv-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+}}
+.cs-pv-tile {{
+    background: {PALETTE['surface_subtle']};
+    border: 1px solid var(--cs-border);
+    border-radius: 8px;
+    padding: 0.68rem 0.82rem;
+}}
+.cs-pv-kicker {{
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--cs-muted);
+    margin-bottom: 0.18rem;
+}}
+.cs-pv-val {{
+    font-size: 1.16rem;
+    font-weight: 700;
+    color: var(--cs-ink);
+    font-variant-numeric: tabular-nums;
+}}
+.cs-pv-detail {{
+    font-size: 0.81rem;
+    color: var(--cs-secondary);
+    line-height: 1.48;
+    padding-top: 0.5rem;
+    border-top: 1px dashed #E5E7EB;
+}}
 </style>
 """
 
@@ -1054,10 +1211,10 @@ def render_inline_term_chips_html(items: list[tuple[str, str]]) -> str:
 def render_quadrant_legend_html() -> str:
     """Render 4 color-matched behavioral quadrant definitions directly under the segment bar chart."""
     quads = [
-        ("Persuadables — Chỉ mua thêm nhờ mã", QUADRANT_COLORS["Persuadables"], "Gửi mã cho nhóm này có thêm lợi nhuận — Tập trung ngân sách vào đây."),
-        ("Sure Things — Khách quen vốn tự mua", QUADRANT_COLORS["Sure Things"], "Không tặng mã vẫn tự mua — Đừng phát voucher để giữ biên lãi."),
-        ("Lost Causes — Ít phản hồi khuyến mãi", QUADRANT_COLORS["Lost Causes"], "Gửi mã vẫn khó mua thêm — Bỏ qua để tránh tốn chi phí."),
-        ("Sleeping Dogs — Dễ khó chịu khi gửi tin", QUADRANT_COLORS["Sleeping Dogs"], "Gửi tin quảng cáo dễ làm giảm sức mua — Chặn gửi mã."),
+        ("Khách cần kích cầu — Nên tặng mã (Persuadables)", QUADRANT_COLORS["Persuadables"], "Chỉ mua thêm khi có mã giảm giá — Tập trung ngân sách vào nhóm này để thu thêm lợi nhuận."),
+        ("Khách quen vốn tự mua — Đừng tốn mã (Sure Things)", QUADRANT_COLORS["Sure Things"], "Không tặng mã vẫn ghé mua đều — Giữ lại voucher để không mất oan biên lợi nhuận."),
+        ("Khách khó quay lại — Không ưu tiên (Lost Causes)", QUADRANT_COLORS["Lost Causes"], "Tặng mã vẫn khó phát sinh đơn mới — Bỏ qua để tránh lãng phí ngân sách."),
+        ("Khách nhạy cảm quảng cáo — Chặn gửi tin (Sleeping Dogs)", QUADRANT_COLORS["Sleeping Dogs"], "Nhận tin khuyến mãi dồn dập dễ khó chịu và giảm mua — Đưa vào danh sách chặn gửi."),
     ]
     cells = []
     for name, color, desc in quads:
@@ -1073,9 +1230,9 @@ def render_quadrant_legend_html() -> str:
 def render_sme_steps_html() -> str:
     """Render minimalist 3-step horizontal workflow for SME CSV self-serve onboarding."""
     steps = [
-        ("01", "Xuất 2 file sẵn có từ KiotViet / Sapo", "Chỉ cần File Hóa đơn (Mã khách/SĐT, Ngày mua, Thành tiền) và File Khách đã gửi mã đợt trước — không cần đổi tên cột."),
-        ("02", "Tự so sánh & Bảo mật SĐT (SHA-256)", "Khách chưa nhận mã đợt cũ tự làm nhóm đối chứng so sánh; SĐT được mã hóa 1 chiều SHA-256 ngay trên RAM."),
-        ("03", "Xem ước tính lời/lỗ & Thử nhỏ 80/20", "Trả lời thẳng “gửi mã cho nhóm này có thêm lợi nhuận không”, rồi tách sẵn 20% khách không nhận mã để thử thực địa."),
+        ("01", "Xuất 2 file sẵn có từ KiotViet / Sapo", "Chỉ cần File Hóa đơn (Mã khách/SĐT, Ngày mua, Thành tiền) và File Khách đã gửi mã đợt trước — hệ thống tự nhận diện tên cột Tiếng Việt."),
+        ("02", "Tự tách nhóm so sánh & Mã hóa SĐT", "Khách chưa nhận mã đợt trước tự làm nhóm đối chứng để so sánh công bằng; số điện thoại được băm bảo mật SHA-256 ngay trên bộ nhớ."),
+        ("03", "Nhận danh sách phát mã & Đo lãi thật 80/20", "Tải ngay danh sách khách nên tặng mã, giữ lại 20% khách đối chứng để chạy thử 2–4 tuần rồi nạp hóa đơn mới vào đo lãi tiền thật."),
     ]
     cards = []
     for num, title, desc in steps:
@@ -1186,8 +1343,71 @@ def render_potential_outcomes_card_html(
         "</div>"
         '<div class="cs-po-foot">'
         "Ước tính trước chiến dịch: ngoài thực tế chỉ quan sát được 1 trong 2 kịch bản trên cùng một khách hàng; "
-        "CausalShield ước lượng sức bật CATE(x) = E[Y(1) − Y(0) | X = x] bằng CausalForestDML để trả lời thẳng câu hỏi gửi mã có tạo thêm lợi nhuận thật hay không."
+        "CausalShield ước lượng mức mua thêm nhờ mã để trả lời thẳng câu hỏi gửi ưu đãi cho khách này có mang lại thêm lợi nhuận hay không."
         "</div>"
+        "</div>"
+    )
+
+
+def render_weekly_action_board_html(actions: list[dict[str, str]]) -> str:
+    """Render the 3-card plain-Vietnamese Weekly Action Board on Tab 1 for SME owners."""
+    cards = []
+    for item in actions:
+        tone = html.escape(item.get("tone", "teal"))
+        step = html.escape(item.get("step", ""))
+        title = html.escape(item.get("title", ""))
+        desc = html.escape(item.get("desc", ""))
+        hint = html.escape(item.get("tab_hint", ""))
+        cards.append(
+            f'<div class="cs-action-item tone-{tone}">'
+            "<div>"
+            f'<span class="cs-action-step">{step}</span>'
+            f'<div class="cs-action-title">{title}</div>'
+            f'<div class="cs-action-desc">{desc}</div>'
+            "</div>"
+            f'<div class="cs-action-hint">{hint}</div>'
+            "</div>"
+        )
+    return f'<div class="cs-action-board">{"".join(cards)}</div>'
+
+
+def render_pilot_verdict_card_html(
+    verdict: str,
+    detail: str,
+    lift_text: str,
+    net_profit_text: str,
+    ci_text: str,
+    roi_text: str,
+    p_val_text: str,
+    tone: str = "positive",
+) -> str:
+    """Render the Closed-Loop 80/20 Pilot Realized ROI scorecard on Tab 3."""
+    safe_tone = html.escape(tone)
+    return (
+        f'<div class="cs-pilot-verdict tone-{safe_tone}">'
+        '<div class="cs-pv-head">'
+        '<div class="cs-pv-title">Kết quả Đo Lãi Tiền Thật sau Thử nghiệm Thực địa 80/20 (Nhóm A Nhận mã vs. Nhóm B Đối chứng)</div>'
+        f'<span class="cs-pv-badge tone-{safe_tone}">{html.escape(verdict)}</span>'
+        "</div>"
+        '<div class="cs-pv-grid">'
+        '<div class="cs-pv-tile">'
+        '<div class="cs-pv-kicker">Doanh thu tăng thêm thật / khách</div>'
+        f'<div class="cs-pv-val">{html.escape(lift_text)}</div>'
+        "</div>"
+        '<div class="cs-pv-tile">'
+        '<div class="cs-pv-kicker">Lợi nhuận ròng tiền thật thu về</div>'
+        f'<div class="cs-pv-val">{html.escape(net_profit_text)}</div>'
+        "</div>"
+        '<div class="cs-pv-tile">'
+        '<div class="cs-pv-kicker">Khoảng tin cậy 95% (Bootstrap)</div>'
+        f'<div class="cs-pv-val">{html.escape(ci_text)}</div>'
+        "</div>"
+        '<div class="cs-pv-tile">'
+        '<div class="cs-pv-kicker">Tỷ suất ROI thực tế &amp; p-value</div>'
+        f'<div class="cs-pv-val">{html.escape(roi_text)} · p={html.escape(p_val_text)}</div>'
+        "</div>"
+        "</div>"
+        f'<div class="cs-pv-detail">{html.escape(detail)}</div>'
         "</div>"
     )
 

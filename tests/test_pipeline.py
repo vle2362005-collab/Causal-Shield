@@ -41,9 +41,12 @@ def test_end_to_end_pipeline_builds_compact_ui_cache(mini_dunnhumby_dir, mini_hi
         "cannibalization_summary",
         "default_fairness_summary",
         "forecast_ablation",
+        "forecast_series_audit",
         "multi_campaign_table",
         "hillstrom_ablation",
     ]:
         assert key in loaded, f"Missing expected cache key: {key}"
+    assert not loaded["forecast_series_audit"].empty
+    assert "bh_fdr_q_value" in loaded["forecast_series_audit"].columns
     assert len(loaded["multi_campaign_table"]) >= 2
     assert {13, 18}.issubset(set(loaded["multi_campaign_table"]["campaign_id"].astype(int)))

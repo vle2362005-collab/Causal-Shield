@@ -4,6 +4,7 @@
   "parquet_keys": [
     "forecast_preds",
     "forecast_ablation",
+    "forecast_series_audit",
     "shap_drivers",
     "balance_table",
     "ate_comparison",
@@ -30,7 +31,7 @@
     "cannibalization_summary",
     "default_fairness_summary"
   ],
-  "total_size_mb": 0.3932,
+  "total_size_mb": 0.4003,
   "dataset_stats": {
     "total_raw_records": 39609514,
     "n_households": 2500,
